@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0-next.0 — unreleased
+## 2.0.0-next.0 — preview
 
 Breaking: typed headers, conservative legacy decoding, strict malformed-input
 and schema rejection, unsupported-value rejection, and signed compression
@@ -46,6 +46,11 @@ also ignores a requested tab separator for single-field data. Unknown
 `applyDelta` keeps a field named `__proto__`. The CLI accepts flags in any
 position and files that start with a byte-order mark.
 
+## 1.0.1 — documentation only
+
+Same code as 1.0.0. The README and npm description no longer claim better
+accuracy or lossless encoding, and now list the known data-loss cases.
+
 ## 1.0.0 — 2026-07-03
 
 Published format: CSV rows with a shared field header and payoff-gated base-20
@@ -59,5 +64,4 @@ serialization benchmark; local-first playground; tool-output example; pilot and
 quality-evaluation protocols.
 
 Historical accuracy claims were removed from the product introduction. No new
-model-quality run, npm publication, outreach, or retention claim accompanies
-this prerelease preparation.
+model-quality run, outreach, or retention claim accompanies this prerelease.

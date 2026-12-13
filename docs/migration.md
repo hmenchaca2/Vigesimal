@@ -1,7 +1,7 @@
-# Migration to the unreleased typed format
+# Migration to the 2.0 typed format
 
 This is a breaking format/API-behavior update and must ship as a new major
-release, not silently replace 1.0.0. The working tree is not a published release.
+release, not silently replace 1.x. Previews are published under npm's `next` tag.
 
 1. Upgrade decoders before producers. Old decoders cannot read the new `types:`
    header. Do not mix new producers with old consumers.
@@ -38,6 +38,3 @@ release, not silently replace 1.0.0. The working tree is not a published release
 
 Run saved fixtures through both producers and consumers before rollout. Re-run
 model-quality tests: the old benchmark does not validate the new payloads.
-
-No npm publication, Git push, paid evaluation or external outreach has been
-performed merely by preparing this update.

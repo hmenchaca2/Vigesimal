@@ -1,10 +1,17 @@
 # Vigesimal
 
-Compact structured data for LLM context. Measure repetitive flat records and
-keep compact JSON when Vigesimal is unsupported or not smaller.
+Compact structured data for LLM context. Field names are written once and
+repeated values can earn short codes. Measure your own records, and keep compact
+JSON when Vigesimal is unsupported or not smaller.
 
-**Unreleased breaking update:** new blocks include type metadata. Published npm
-behavior may differ. See the repository's migration notes before upgrading.
+```bash
+npm install vigesimal@next
+```
+
+**2.0 preview, breaking.** The format changed from 1.x: upgrade readers before
+writers, and see the [migration notes](https://github.com/hmenchaca2/Vigesimal/blob/main/docs/migration.md).
+No model has been evaluated on this format yet, so test answer quality on your
+own task.
 
 ```ts
 import { analyze, encode, decode } from 'vigesimal'
@@ -15,8 +22,24 @@ const report = analyze(rows)         // estimates by default
 console.log(report.format, report.output, report.warnings)
 ```
 
-Supported: flat records with homogeneous string, boolean, finite-number or null
-columns. Negative zero is rejected. `encode` writes missing/undefined fields
+A block looks like this:
+
+```text
+## employees: 3 rows
+fields: id,department,active
+types: str,str,bool
+codes: D1=Engineering
+
+00123,D1,true
+00124,D1,false
+00125,D1,true
+```
+
+Models do not know this format. Say in your prompt that each line is a row, that
+`codes:` maps short codes to the strings they stand for, and that `_` is null.
+
+Supported: records whose columns each hold strings, booleans, finite numbers or
+null. Negative zero is rejected. `encode` writes missing/undefined fields
 as null unless you pass `missing: 'keep'`. `analyze` always keeps them missing,
 splits one level of nested objects into `parent.child` columns, and writes arrays
 and deeper values as JSON cells; pass `nested: 'flatten'` for the same from
@@ -40,17 +63,18 @@ exact IDs or high-precision decimals as strings. This is decimal round-trip
 validation, not arbitrary-precision arithmetic. `analyze` cannot recover digits
 already lost by an earlier `JSON.parse` call. The CLI uses this guard by default.
 
-## Local CLI
+## CLI
 
 ```bash
-npm ci
-npm run build
-node bin/vigesimal.mjs analyze results.json
-node bin/vigesimal.mjs analyze results.json --json --tokenizer o200k_base
-node bin/vigesimal.mjs analyze results.json --codes short
+npx vigesimal@next analyze results.json
+npx vigesimal@next analyze results.json --json
+npx vigesimal@next analyze results.json --codes short
 ```
 
-Tokenizer mode requires `js-tiktoken`. Default counts are character estimates;
+For real token counts, install `js-tiktoken` next to the package and add
+`--tokenizer o200k_base`.
+
+Default counts are character estimates;
 complete payload counts do not include surrounding prompts, output, or retries.
 The CLI performs no network requests and collects no telemetry. Its `--json`
 report includes the payload: do not send that report to public logs.
@@ -67,4 +91,5 @@ schema mismatches. Session deltas are experimental and require retained history.
 Historical benchmark results do not establish accuracy for this revised format.
 See the repository for the current serialization benchmark and limitations.
 
+[Wire format](https://github.com/hmenchaca2/Vigesimal/blob/main/docs/format.md).
 [Documentation and source](https://github.com/hmenchaca2/Vigesimal). MIT licensed.
