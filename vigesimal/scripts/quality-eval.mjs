@@ -61,7 +61,9 @@ function prepare(options) {
     const formats = [
       ['json_compact', JSON.stringify(data), JSON.parse],
       ['toon_official', toonEncode(data), toonDecode],
-      ['vigesimal_typed', encode(data, { name: dataset, est: count }), decode],
+      // Same selection as analyze(): comma or tab, whichever is smaller.
+      ['vigesimal_typed', encode(data, { name: dataset, est: count, separator: 'auto' }), decode],
+      ['vigesimal_short_codes', encode(data, { name: dataset, est: count, separator: 'auto', codes: 'short' }), decode],
     ]
     for (const [format, payload, parse] of formats) {
       if (!isDeepStrictEqual(parse(payload), data)) throw new Error(`${dataset}/${format}: round-trip verification failed`)
@@ -85,7 +87,7 @@ function prepare(options) {
   const manifest = {
     schemaVersion: 1, runId, createdAt: new Date().toISOString(), status: 'prepared-no-model-calls',
     repetitions, randomizationSeed: seed, tokenizer: 'o200k_base', systemPrompt: SYSTEM_PROMPT,
-    requestCount: requests.length, modelCalls: 0, formats: ['json_compact', 'toon_official', 'vigesimal_typed'],
+    requestCount: requests.length, modelCalls: 0, formats: ['json_compact', 'toon_official', 'vigesimal_typed', 'vigesimal_short_codes'],
     package: { name: pkg.name, version: pkg.version }, dependencies: { toon: pkg.devDependencies['@toon-format/toon'], jsTiktoken: pkg.devDependencies['js-tiktoken'] },
     librarySha256: sha256(readFileSync(join(packageRoot, 'dist/index.mjs'))), harnessSha256: sha256(readFileSync(fileURLToPath(import.meta.url))),
     datasetSource: options['datasets-dir'] ? 'custom-sanitized-directory' : 'repository-fixtures', datasets: datasetManifest, excluded,

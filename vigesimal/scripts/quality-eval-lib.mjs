@@ -10,7 +10,8 @@ export const SYSTEM_PROMPT = [
 export const FORMAT_INSTRUCTIONS = {
   json_compact: 'The data is compact JSON.',
   toon_official: 'The data is TOON: indentation shows nesting and tabular headers declare array fields.',
-  vigesimal_typed: 'The data is typed Vigesimal: fields and types declare columns, codes expand repeated strings, 1/0 are booleans in boolean columns, and _ is null.',
+  vigesimal_typed: 'The data is typed Vigesimal: one row per line, cells separated as in the fields line (comma or tab), types declare each column, codes: maps short codes to the repeated strings they stand for, and _ is null.',
+  vigesimal_short_codes: 'The data is typed Vigesimal: one row per line, cells separated as in the fields line (comma or tab), types declare each column, codes: maps short codes to the repeated strings they stand for, and _ is null.',
 }
 
 export function sha256(value) {

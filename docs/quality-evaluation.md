@@ -31,6 +31,17 @@ npm run quality:prepare -- \
 The generated requests contain the complete payloads. Keep the ignored run
 directory private and review every input before sending it to a provider.
 
+To send a prepared run to Claude (sign in with `ant auth login`, or set
+`ANTHROPIC_API_KEY`), dry-run first for a cost estimate, then add `--yes`:
+
+```bash
+npm run quality:run -- --run ../benchmark/quality-runs/pilot-01 --model claude-haiku-5-5
+npm run quality:run -- --run ../benchmark/quality-runs/pilot-01 --model claude-haiku-5-5 --yes
+```
+
+The runner is resumable; re-running retries only failed requests. It never
+falls back to another model, so every response comes from the named model.
+
 Provider responses use one JSON object per line with `requestId`, `response`,
 and optional `inputTokens`, `outputTokens`, `latencyMs`, or `error`. Score them
 without an LLM judge:
