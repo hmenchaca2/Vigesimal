@@ -19,6 +19,33 @@ checks library/playground synchronization, playground types and production build
 Keyed deltas distinguish deletion (`~field=`) from setting a field to null
 (`~field=_`); added `applyDelta(state, delta)` to merge a decoded delta.
 
+Format: booleans are written `true`/`false`, types `str`/`num`/`bool`, and the
+null legend appears only when a cell is null. Blocks may be tab-separated:
+`analyze` picks comma or tab by measured size, and `encode` takes `separator`.
+`codes: 'short'` (CLI `--codes short`) enables experimental single-letter codes.
+Decoders still read the older spellings.
+
+Records with missing fields no longer force a JSON fallback. `analyze` writes
+them as empty cells under a `missing: empty` header line, distinct from null
+(`_`) and the empty string (`""`). `encode` does the same with
+`missing: 'keep'`; its default is still null. `VigesimalVerifier` reports a null
+that was written as missing.
+
+Nested records no longer force a JSON fallback either. `analyze`, and `encode`
+with `nested: 'flatten'`, split one level of objects into `parent.child` columns
+declared by a `nested:` header line, and write arrays and deeper values as JSON
+text in `json` columns.
+
+The quality evaluation and serialization benchmark add a sparse and a nested
+dataset, with questions on missing and null fields, nested values and lists.
+
+`analyze` accepts `Date` values and `undefined` fields, converting them as
+`JSON.stringify` does and reporting it in `warnings`; it previously threw. It
+also ignores a requested tab separator for single-field data. Unknown
+`separator` and `codes` options throw instead of writing unreadable blocks.
+`applyDelta` keeps a field named `__proto__`. The CLI accepts flags in any
+position and files that start with a byte-order mark.
+
 ## 1.0.0 — 2026-07-03
 
 Published format: CSV rows with a shared field header and payoff-gated base-20

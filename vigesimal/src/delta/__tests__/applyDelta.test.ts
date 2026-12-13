@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyDelta } from '../applyDelta'
+import { decodeDelta } from '../../verify/decode'
+import type { VigesimalSchema } from '../../types'
 
 describe('applyDelta', () => {
   it('sets changed fields', () => {
@@ -21,5 +23,12 @@ describe('applyDelta', () => {
   })
   it('leaves state untouched for an empty delta', () => {
     expect(applyDelta({ a: 1 }, {})).toEqual({ a: 1 })
+  })
+  it('treats __proto__ as an ordinary field', () => {
+    const schema: VigesimalSchema = { name: 's', fields: [{ name: '__proto__', type: 'string' }, { name: 'a', type: 'string' }] }
+    const added = applyDelta({ a: '1' }, decodeDelta('~__proto__=x', schema))
+    expect(JSON.stringify(added)).toBe('{"a":"1","__proto__":"x"}')
+    expect(Object.getPrototypeOf(added)).toBe(Object.prototype)
+    expect(Object.keys(applyDelta(added, decodeDelta('~__proto__=', schema)))).toEqual(['a'])
   })
 })

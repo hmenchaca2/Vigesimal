@@ -24,7 +24,6 @@
   },
   "ignorePatterns": [
     "components/ui/**",
-    "hooks/use-mobile.ts",
     "lib/vigesimal.mjs",
     "lib/vigesimal.d.mts",
     ".next/**",

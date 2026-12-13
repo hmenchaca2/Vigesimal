@@ -1,5 +1,5 @@
 """
-Generate all 6 benchmark datasets and save them as JSON files.
+Generate all 8 benchmark datasets and save them as JSON files.
 Uses a fixed random seed (42) for full reproducibility.
 """
 
@@ -300,6 +300,77 @@ def generate_config():
 
 
 # ---------------------------------------------------------------------------
+# 7. support_tickets: sparse records (missing, null and empty values differ)
+# ---------------------------------------------------------------------------
+
+def generate_support_tickets(n: int = 60) -> list[dict]:
+    agents = ["Priya Shah", "Tom Becker", "Lucia Romero", "Kenji Ito"]
+    notes = ["customer will call back", "waiting on parts", "duplicate report", "refund requested", ""]
+    records = []
+    for i in range(1, n + 1):
+        status = random.choice(["open", "pending", "closed"])
+        record = {
+            "id": f"TCK-{1000 + i}",
+            "status": status,
+            "priority": random.choice(["low", "normal", "high"]),
+            "channel": random.choice(["email", "phone", "chat"]),
+        }
+        # Missing: never triaged. Null: triaged, deliberately unassigned.
+        roll = random.random()
+        if roll < 0.55:
+            record["assignee"] = random.choice(agents)
+        elif roll < 0.78:
+            record["assignee"] = None
+        if status == "closed":
+            record["resolution_hours"] = random.randint(1, 96)
+            # Missing: no survey sent. Null: survey not answered.
+            if random.random() < 0.75:
+                record["satisfaction"] = random.choice([1, 2, 3, 4, 5, None, None])
+        if random.random() < 0.25:
+            record["escalated"] = random.random() < 0.7
+        if random.random() < 0.4:
+            record["note"] = random.choice(notes)
+        records.append(record)
+    return records
+
+
+# ---------------------------------------------------------------------------
+# 8. project_issues: nested objects, lists, null and missing objects
+# ---------------------------------------------------------------------------
+
+def generate_project_issues(n: int = 50) -> list[dict]:
+    people = [("mlopez", 4127, "maintainer"), ("jchen", 5308, "contributor"),
+              ("asingh", 6641, "contributor"), ("rkim", 7015, "reporter")]
+    labels = ["bug", "docs", "performance", "security", "ui"]
+    verbs = ["Fix", "Improve", "Document", "Refactor"]
+    areas = ["login redirect", "search index", "export dialog", "webhook retries", "date parsing"]
+    person = lambda: dict(zip(("login", "id", "role"), random.choice(people)))
+    records = []
+    for i in range(1, n + 1):
+        state = random.choice(["open", "closed"])
+        record = {
+            "number": 200 + i,
+            "title": f"{random.choice(verbs)} {random.choice(areas)}",
+            "state": state,
+            "author": person(),
+            "labels": sorted(random.sample(labels, random.choice([0, 1, 1, 2, 3]))),
+        }
+        roll = random.random()
+        if roll < 0.5:
+            record["assignee"] = person()
+        elif roll < 0.8:
+            record["assignee"] = None
+        record["milestone"] = {"title": random.choice(["v2.0", "v2.1"]), "due": random.choice(["2026-03-01", "2026-06-01"])} \
+            if random.random() < 0.6 else None
+        if random.random() < 0.7:
+            record["build"] = {"status": random.choice(["passed", "failed"]),
+                               "checks": {"run": random.randint(8, 40), "skipped": random.randint(0, 6)}}
+        record["comments"] = random.randint(0, 30)
+        records.append(record)
+    return records
+
+
+# ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
 
@@ -310,6 +381,9 @@ GENERATORS = [
     ("github_repos", generate_github_repos),
     ("event_logs", generate_event_logs),
     ("config", generate_config),
+    # Appended last: the shared random state keeps earlier datasets unchanged.
+    ("support_tickets", generate_support_tickets),
+    ("project_issues", generate_project_issues),
 ]
 
 

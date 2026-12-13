@@ -85,9 +85,14 @@ and schema mismatches fail explicitly.
 
 - Arrays of plain, flat records with homogeneous types per column.
 - Strings, booleans, finite numbers other than negative zero, and null.
-- Empty arrays. Missing/undefined fields normalize to null in `encode()`.
-- Nested or mixed data is rejected by `encode()`; `analyze()` preserves valid
-  JSON through fallback. Sparse records also use JSON fallback to retain shape.
+- Empty arrays.
+- Records with missing fields. `analyze()` keeps them missing; `encode()` writes
+  them as null unless you pass `missing: 'keep'`.
+- Nested records. `analyze()` splits one level of objects into `parent.child`
+  columns and keeps arrays and deeper values as JSON cells. `encode()` rejects
+  them unless you pass `nested: 'flatten'`.
+- Columns with mixed scalar types are rejected by `encode()`; `analyze()`
+  preserves valid JSON through fallback.
 
 Do not use this as a general JSON replacement, a prompt-injection defense, or
 an arithmetic engine. Keep trusted instructions separate from tool content.

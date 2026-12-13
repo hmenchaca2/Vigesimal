@@ -78,6 +78,15 @@ interface EncodeOptions {
     /** Dictionary code style: 'field' (D1, default) or 'short' (single
      * letters, one token cheaper per coded cell; experimental). */
     codes?: CodeStyle;
+    /** Absent and undefined fields: 'null' (default) writes them as null;
+     * 'keep' writes empty cells, so decoding omits those fields again.
+     * `analyze` always keeps them. */
+    missing?: 'null' | 'keep';
+    /** Objects and arrays inside records: 'reject' (default) throws; 'flatten'
+     * splits one level of objects into "parent.child" columns and writes arrays
+     * and deeper values as JSON cells. It keeps missing fields missing and infers
+     * the schema. `analyze` always flattens unless given a schema. */
+    nested?: 'reject' | 'flatten';
 }
 /** Infer the schema and encode records as a typed block. */
 declare function encode(records: Record<string, unknown>[], options?: EncodeOptions): string;
@@ -85,7 +94,7 @@ declare function encode(records: Record<string, unknown>[], options?: EncodeOpti
  * for typed decoding; otherwise their scalars remain strings/null. */
 declare function decode(encoded: string, schema?: VigesimalSchema): Record<string, unknown>[];
 
-interface AnalyzeOptions extends EncodeOptions {
+interface AnalyzeOptions extends Omit<EncodeOptions, 'missing' | 'nested'> {
     /** Label for the supplied counter, e.g. o200k_base. Never inferred. */
     tokenizer?: string;
 }
@@ -105,7 +114,7 @@ interface Analysis {
 }
 /** Analyze complete payloads locally. Falls back to compact JSON unless a
  * supported, verified Vigesimal block is strictly smaller by the counter. */
-declare function analyze(data: unknown, options?: AnalyzeOptions): Analysis;
+declare function analyze(input: unknown, options?: AnalyzeOptions): Analysis;
 
 /** Reject duplicate keys and precision-losing numbers, including escaped key
  * aliases. Quote exact IDs and high-precision decimals to preserve them. */
@@ -152,13 +161,25 @@ declare function inferSchema(name: string, sampleData: Record<string, unknown>[]
 
 declare function buildCodex(schema: VigesimalSchema): string;
 
+/** What the header must declare beyond the schema to rebuild nested records. */
+interface NestedLayout {
+    /** Fields whose objects were split into "parent.child" columns. */
+    parents: string[];
+    /** Columns whose cells hold JSON text. Their schema type is string. */
+    json: Set<string>;
+}
+
 declare const LEGEND = "null: _";
+/** Header line of blocks in which an empty, unquoted cell is an absent field. */
+declare const MISSING_LEGEND = "missing: empty";
 /** Legend of pre-2.0 blocks, whose boolean cells are spelled 1/0. */
 declare const LEGACY_LEGEND = "bool: 1=yes 0=no  null: _";
 type CodeTable = Map<string, Map<string, string>>;
-declare function encodeHeader(name: string, rowCount: number, schema: VigesimalSchema, codes: CodeTable, hasNull?: boolean, sep?: Separator): string;
+/** Header line listing the fields that were split into "parent.child" columns. */
+declare const NESTED_PREFIX = "nested: ";
+declare function encodeHeader(name: string, rowCount: number, schema: VigesimalSchema, codes: CodeTable, hasNull?: boolean, sep?: Separator, sparse?: boolean, layout?: NestedLayout): string;
 declare function encodeRow(record: Record<string, unknown>, schema: VigesimalSchema, codes: CodeTable): string;
-declare function encodeTabular(name: string, records: Record<string, unknown>[], schema: VigesimalSchema, est?: TokenEstimator, separator?: Separator | 'auto', style?: CodeStyle): string;
+declare function encodeTabular(name: string, records: Record<string, unknown>[], schema: VigesimalSchema, est?: TokenEstimator, separator?: Separator | 'auto', style?: CodeStyle, missing?: 'null' | 'keep', layout?: NestedLayout): string;
 declare function encodeDelta(delta: DeltaMap): string;
 
 declare function decodeTabular(encoded: string, schema?: VigesimalSchema): Record<string, unknown>[];
@@ -174,4 +195,4 @@ declare function selectPanels(input: PanelSelectInput): Panel[];
 
 declare function computeResetThreshold(totalDeltaFields: number, turnsObserved: number): number;
 
-export { AdaptiveCompressor, type Analysis, type AnalyzeOptions, type CodeTable, type CompressResult, type CompressStats, type CompressorSession, type DeltaMap, type DeltaResult, DeltaTracker, type DeltaTrackerConfig, type EncodeOptions, type FieldDef, type FieldType, LEGACY_LEGEND, LEGEND, Panel, type ResetEvent, type ResetRule, SchemaRegistry, type TokenEstimator, type VerifyResult, type VigesimalSchema, VigesimalVerifier, analyze, applyDelta, buildCodes, buildCodex, computeResetThreshold, decode, decodeDelta, decodeScalar, decodeTabular, encode, encodeDelta, encodeHeader, encodeRow, encodeScalar, encodeTabular, estTokens, fieldLetters, inferSchema, parseJson, quoteCsv, selectPanels, splitCsvRow };
+export { AdaptiveCompressor, type Analysis, type AnalyzeOptions, type CodeTable, type CompressResult, type CompressStats, type CompressorSession, type DeltaMap, type DeltaResult, DeltaTracker, type DeltaTrackerConfig, type EncodeOptions, type FieldDef, type FieldType, LEGACY_LEGEND, LEGEND, MISSING_LEGEND, NESTED_PREFIX, Panel, type ResetEvent, type ResetRule, SchemaRegistry, type TokenEstimator, type VerifyResult, type VigesimalSchema, VigesimalVerifier, analyze, applyDelta, buildCodes, buildCodex, computeResetThreshold, decode, decodeDelta, decodeScalar, decodeTabular, encode, encodeDelta, encodeHeader, encodeRow, encodeScalar, encodeTabular, estTokens, fieldLetters, inferSchema, parseJson, quoteCsv, selectPanels, splitCsvRow };

@@ -31,6 +31,8 @@ export class VigesimalVerifier {
         const wantNorm = want === undefined ? null : want
         if (!Object.is(wantNorm, got)) {
           errors.push(`row ${i} field ${f.name}: expected ${String(wantNorm)}, got ${String(got)}`)
+        } else if (wantNorm === null && original[i][f.name] === null && !Object.prototype.hasOwnProperty.call(decoded[i], f.name)) {
+          errors.push(`row ${i} field ${f.name}: expected null, got a missing field`)
         }
       }
     }

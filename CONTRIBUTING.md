@@ -8,6 +8,8 @@ against a fresh build, then runs playground tests, typechecking and its producti
 build. Run `npm run check:playground` to check the snapshot without changing it.
 Run `cd vigesimal && npm ci && npm run typecheck && npm run test:run && npm run build`.
 Run `npm run benchmark` for local serialization measurements. It makes no model calls.
+CI runs `npm run benchmark:check`, which fails if any Vigesimal token count is larger
+than the committed result. If an increase is intended, commit the refreshed results.
 
 For a codec bug, include a minimal sanitized input, expected output, actual output,
 package version and whether a schema was provided. Add a failing regression test

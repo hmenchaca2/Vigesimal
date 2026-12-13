@@ -18,6 +18,65 @@ is required in newly emitted nonempty blocks. Types are written `str`, `num`,
 `string`, `numeric`, `boolean`. The `null: _` legend appears only when the block
 contains a null cell; without it, the blank separator line is mandatory.
 
+### Missing fields
+
+A block whose records do not all have the same fields declares it with
+`missing: empty`, after any `codes:` line and before any null legend:
+
+```text
+## tickets: 3 rows
+fields: id,assignee,note
+types: num,str,str
+missing: empty
+null: _
+
+1,Dana,
+2,_,""
+3,,late
+```
+
+An empty, unquoted cell then means the record has no such field, and decoding
+omits it: ticket 1 has no `note`, ticket 2 has a null `assignee` and an empty
+`note`, ticket 3 has no `assignee`. `analyze` writes these blocks whenever
+fields are missing. `encode` does so with `missing: 'keep'`; by default it
+writes missing fields as null. Blocks with no missing field are the same either
+way. Decoders without this feature reject the line instead of misreading cells.
+
+`analyze` keeps JSON when records share so few fields that the empty cells alone
+would outnumber the characters of the JSON.
+
+### Nested values
+
+`analyze`, and `encode` with `nested: 'flatten'`, split one level of objects into
+`parent.child` columns. Arrays and deeper values become JSON text in columns of
+type `json`, quoted like any other cell:
+
+```text
+## issues: 3 rows
+fields: id,user,user.name,user.id,tags
+types: num,str,str,num,json
+nested: user
+missing: empty
+null: _
+
+1,,Dana,7,"[""a"",""b""]"
+2,_,,,[]
+3,,Lee,8,
+```
+
+The `nested:` line, after `types:`, lists the fields that were split; it uses the
+row separator. Only their columns are nested, so a field literally named
+`user.name` in other data stays a plain field. Issue 2 has a null `user`: a
+parent that is null, empty or not an object in some record also gets a column of
+its own name. A record cannot fill both that column and the parent's children.
+
+An object field stays in one `json` column when splitting would be ambiguous
+(another field starts with `user.`), when a child name is not a valid field name,
+or when its objects share so few keys that under half of the cells would be
+filled. A `json` column may mix value types; `_` is still null. Its numbers and
+duplicate keys are checked as in `parseJson`. Older decoders reject both the
+`nested:` line and the `json` type.
+
 ### Separator
 
 Cells are separated by commas or tabs. The `fields:` and `types:` lists use the
@@ -48,7 +107,8 @@ string column stay strings: the `types:` line decides.
 | Input | Wire form |
 |---|---|
 | true / false | true / false in boolean columns |
-| null / missing / undefined | _ |
+| null | _ |
+| missing / undefined | _ by default; an empty cell in `missing: empty` blocks |
 | finite number other than -0 | JavaScript decimal or exponent representation |
 | empty string | "" |
 | literal underscore | "_" |
@@ -60,10 +120,11 @@ values follow the same quoting rule and may span lines. A literal equal to any
 assigned block code is quoted, regardless of its column. Only unquoted codes
 are substituted; codes cannot appear in numeric/boolean columns.
 
-Columns must have one non-null scalar type. Objects, arrays, symbols, functions,
-bigints, nonfinite numbers, negative zero and mixed-type columns are rejected.
-Missing and undefined fields normalize to null; this is not a general-purpose
-JavaScript object serializer. `analyze` uses JSON fallback for sparse records.
+Columns other than `json` must have one non-null scalar type. `encode` rejects
+objects and arrays unless `nested: 'flatten'` is set. Symbols, functions, bigints, nonfinite numbers, negative zero and mixed-type columns are rejected.
+`encode` normalizes missing and undefined fields to null unless `missing: 'keep'`
+is set; this is not a general-purpose JavaScript object serializer. `analyze`
+keeps missing fields missing, and converts dates and undefined fields as `JSON.stringify` does, with a warning.
 
 ## Validation
 
@@ -107,4 +168,4 @@ no sequence/baseline recovery protocol. Keep the baseline available and do
 not treat deltas as self-contained records.
 
 Nested config blocks in historical Python experiments are not part of this
-TypeScript API. Keep nested values as JSON rather than silently flattening them.
+TypeScript API, which takes arrays of records.

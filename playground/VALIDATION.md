@@ -3,7 +3,7 @@
 - The analyzer uses the built parent library; its regression/property tests are
   run before refreshing the bundled snapshot.
 - TypeScript and production builds are checked locally.
-- Lint covers authored code. The unmodified starter component catalog and the
+- Lint covers authored code. The four starter components in use and the
   generated library snapshot are excluded; the library is tested separately.
 - The requested review exercised desktop/mobile layouts, samples, fallback,
   numeric precision and special-token edge cases, plus WebMCP success/failure.
@@ -26,5 +26,6 @@
 - Tokenizer assets are served with the app; pasted data is never sent to them.
 - The site is exported as static assets, with a browser Web Worker and no
   application backend. Worker assets are bundled by Vite's `?worker` import.
-- npm installation reported dependency advisories. The audit endpoint timed
-  out during follow-up; do not interpret build success as a clean security audit.
+- Unused starter components and their packages were removed in December 2026.
+  `npm audit` then reported no high or critical advisories; see the dependency
+  item in `docs/implementation-status.md`. Re-run it before each deployment.

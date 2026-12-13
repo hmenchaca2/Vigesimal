@@ -16,9 +16,22 @@ console.log(report.format, report.output, report.warnings)
 ```
 
 Supported: flat records with homogeneous string, boolean, finite-number or null
-columns. Negative zero is rejected. `encode` normalizes missing/undefined fields
-to null. `analyze` accepts JSON-compatible data and falls back for nested, mixed,
-or sparse records so their JSON shape is retained.
+columns. Negative zero is rejected. `encode` writes missing/undefined fields
+as null unless you pass `missing: 'keep'`. `analyze` always keeps them missing,
+splits one level of nested objects into `parent.child` columns, and writes arrays
+and deeper values as JSON cells; pass `nested: 'flatten'` for the same from
+`encode`. It accepts any JSON-compatible data and falls back to JSON for columns
+with mixed scalar types.
+
+`analyze` writes `Date` values as ISO strings and omits `undefined` fields, as
+`JSON.stringify` does, and lists each conversion in `warnings`; `roundTrip` then
+refers to the converted data. `encode` rejects dates. Both reject other non-JSON
+values, such as `NaN`, `BigInt`, functions and class instances.
+
+`analyze` measures comma and tab-separated blocks and keeps the smaller one.
+`encode` writes commas unless you pass `separator: '\t'` or `'auto'`. Passing
+`codes: 'short'` to either enables experimental single-letter dictionary codes;
+their effect on model quality has not been evaluated.
 
 For raw JSON text, use `analyze(parseJson(text))` (import `parseJson` from
 `vigesimal`). It rejects numeric literals that would change when serialized back
@@ -34,6 +47,7 @@ npm ci
 npm run build
 node bin/vigesimal.mjs analyze results.json
 node bin/vigesimal.mjs analyze results.json --json --tokenizer o200k_base
+node bin/vigesimal.mjs analyze results.json --codes short
 ```
 
 Tokenizer mode requires `js-tiktoken`. Default counts are character estimates;

@@ -1,9 +1,12 @@
 import type { DeltaMap, FieldType, VigesimalSchema } from '../types'
 import { encodeScalar, quoteCsv, type Separator } from './scalars'
 import { buildCodes, codesValue, estTokens, type CodeStyle, type TokenEstimator } from './codes'
-import { validateField, validateName, validateRecords, validateSchema } from '../schema/validate'
+import type { NestedLayout } from './flatten'
+import { validateField, validateName, validateOptions, validateRecords, validateSchema } from '../schema/validate'
 
 export const LEGEND = 'null: _'
+/** Header line of blocks in which an empty, unquoted cell is an absent field. */
+export const MISSING_LEGEND = 'missing: empty'
 /** Legend of pre-2.0 blocks, whose boolean cells are spelled 1/0. */
 export const LEGACY_LEGEND = 'bool: 1=yes 0=no  null: _'
 
@@ -16,14 +19,32 @@ export const TYPE_FROM_WIRE: Record<string, FieldType> = {
   str: 'string', num: 'numeric', bool: 'boolean', string: 'string', numeric: 'numeric', boolean: 'boolean',
 }
 
-export function typesLine(schema: VigesimalSchema, sep: Separator = ','): string {
-  return `types: ${schema.fields.map(f => TYPE_WIRE[f.type]).join(sep)}`
+/** Wire type of columns whose cells hold JSON text (arrays, deeper objects). */
+export const JSON_WIRE = 'json'
+/** Header line listing the fields that were split into "parent.child" columns. */
+export const NESTED_PREFIX = 'nested: '
+
+export function typesLine(schema: VigesimalSchema, sep: Separator = ',', json?: Set<string>): string {
+  return `types: ${schema.fields.map(f => json?.has(f.name) ? JSON_WIRE : TYPE_WIRE[f.type]).join(sep)}`
 }
 
-/** True when any cell would be written as null ("_"). */
-export function hasNullCell(records: Record<string, unknown>[], schema: VigesimalSchema): boolean {
-  return records.some(r => schema.fields.some(f => r[f.name] === null || r[f.name] === undefined ||
-    !Object.prototype.hasOwnProperty.call(r, f.name)))
+// Own value of a field. undefined counts as absent, as in JSON.stringify.
+function ownValue(record: Record<string, unknown>, field: string): unknown {
+  return Object.prototype.hasOwnProperty.call(record, field) ? record[field] : undefined
+}
+
+/** True when any record lacks a schema field. */
+export function hasMissingCell(records: Record<string, unknown>[], schema: VigesimalSchema): boolean {
+  return records.some(r => schema.fields.some(f => ownValue(r, f.name) === undefined))
+}
+
+/** True when any cell would be written as null ("_"). Absent fields count
+ * unless the block is sparse, where they are empty cells. */
+export function hasNullCell(records: Record<string, unknown>[], schema: VigesimalSchema, sparse = false): boolean {
+  return records.some(r => schema.fields.some(f => {
+    const value = ownValue(r, f.name)
+    return value === null || (value === undefined && !sparse)
+  }))
 }
 
 export function encodeHeader(
@@ -32,14 +53,17 @@ export function encodeHeader(
   schema: VigesimalSchema,
   codes: CodeTable,
   hasNull = true,
-  sep: Separator = ','
+  sep: Separator = ',',
+  sparse = false,
+  layout?: NestedLayout
 ): string {
   validateName(name)
   validateSchema(schema)
   if (sep === '\t' && schema.fields.length < 2) throw new Error('Tab separator needs at least two fields')
   // Header lists use the row separator, so decoders detect it from "fields:".
   const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map(f => f.name).join(sep)}`]
-  lines.push(typesLine(schema, sep))
+  lines.push(typesLine(schema, sep, layout?.json))
+  if (layout?.parents.length) lines.push(NESTED_PREFIX + layout.parents.join(sep))
   if (codes.size > 0) {
     const pairs: string[] = []
     for (const field of schema.fields) {
@@ -49,6 +73,7 @@ export function encodeHeader(
     }
     lines.push('codes: ' + pairs.join(' '))
   }
+  if (sparse) lines.push(MISSING_LEGEND)
   // The null legend is only needed when a "_" cell appears.
   if (hasNull) lines.push(LEGEND)
   // Blank line separates header from data rows (canonical wire format,
@@ -78,11 +103,13 @@ function renderRow(
   schema: VigesimalSchema,
   codes: CodeTable,
   assigned: Set<string>,
-  sep: Separator
+  sep: Separator,
+  sparse = false
 ): string {
   return schema.fields
     .map(f => {
-      const v = Object.prototype.hasOwnProperty.call(record, f.name) ? record[f.name] : undefined
+      const v = ownValue(record, f.name)
+      if (v === undefined && sparse) return ''
       if (typeof v === 'string') {
         const code = codes.get(f.name)?.get(v)
         if (code !== undefined) return code
@@ -98,10 +125,11 @@ export function encodeBody(
   records: Record<string, unknown>[],
   schema: VigesimalSchema,
   codes: CodeTable,
-  sep: Separator = ','
+  sep: Separator = ',',
+  sparse = false
 ): string {
   const assigned = assignedCodes(codes)
-  return records.map(r => renderRow(r, schema, codes, assigned, sep)).join('\n') + '\n'
+  return records.map(r => renderRow(r, schema, codes, assigned, sep, sparse)).join('\n') + '\n'
 }
 
 export function encodeTabular(
@@ -110,15 +138,20 @@ export function encodeTabular(
   schema: VigesimalSchema,
   est?: TokenEstimator,
   separator: Separator | 'auto' = ',',
-  style: CodeStyle = 'field'
+  style: CodeStyle = 'field',
+  missing: 'null' | 'keep' = 'null',
+  layout?: NestedLayout
 ): string {
+  validateOptions(separator, style, missing)
   validateName(name)
   validateRecords(records, schema)
   if (records.length === 0) return `## ${name}: 0 rows\n`
-  const hasNull = hasNullCell(records, schema)
+  const sparse = missing === 'keep' && hasMissingCell(records, schema)
+  const hasNull = hasNullCell(records, schema, sparse)
   const build = (sep: Separator) => {
     const codes = buildCodes(schema.fields.map(f => f.name), records, est, sep, style)
-    return encodeHeader(name, records.length, schema, codes, hasNull, sep) + encodeBody(records, schema, codes, sep)
+    return encodeHeader(name, records.length, schema, codes, hasNull, sep, sparse, layout) +
+      encodeBody(records, schema, codes, sep, sparse)
   }
   if (separator !== 'auto') return build(separator)
   const comma = build(',')
