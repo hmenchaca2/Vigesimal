@@ -1,7 +1,7 @@
 import type { FieldType, VigesimalSchema } from '../types'
 import { decodeScalar, splitCsvRow } from '../encoder/scalars'
 import { validateField, validateSchema } from '../schema/validate'
-import { LEGEND, LEGACY_LEGEND } from '../encoder/panels'
+import { LEGEND, LEGACY_LEGEND, TYPE_FROM_WIRE } from '../encoder/panels'
 
 // Quoted values may span physical lines, including dictionary declarations.
 function logicalLines(encoded: string): string[] {
@@ -46,8 +46,9 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   let i = 2
   let types: FieldType[] = schema?.fields.map(f => f.type) ?? fields.map(() => 'string')
   if (lines[i]?.startsWith('types: ')) {
-    const declared = lines[i++].slice(7).split(',')
-    if (declared.length !== fields.length || declared.some(t => !['numeric', 'boolean', 'string'].includes(t))) {
+    const declared = lines[i++].slice(7).split(',').map(t =>
+      Object.prototype.hasOwnProperty.call(TYPE_FROM_WIRE, t) ? TYPE_FROM_WIRE[t] : undefined)
+    if (declared.length !== fields.length || declared.some(t => t === undefined)) {
       throw new Error('Invalid type declaration')
     }
     if (schema && declared.some((t, index) => t !== types[index])) throw new Error('Schema types do not match the block')
@@ -64,11 +65,17 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
       src = src.slice(pair[0].length)
     }
   }
-  const legend = lines[i++]
-  if (legend !== LEGEND && legend !== LEGACY_LEGEND) throw new Error('Malformed vigesimal block: missing legend line')
+  const legend = lines[i]
   const legacyBool = legend === LEGACY_LEGEND
-  // Legacy blocks can omit the separator; canonical blocks contain one.
-  if (lines[i] === '') i++
+  if (legend === LEGEND || legacyBool) {
+    i++
+    // Legacy blocks can omit the separator; canonical blocks contain one.
+    if (lines[i] === '') i++
+  } else if (legend === '') {
+    i++ // legend omitted (no null cells): the blank separator is mandatory
+  } else {
+    throw new Error('Malformed vigesimal block: missing legend line')
+  }
   const out: Record<string, unknown>[] = []
   for (const line of lines.slice(i)) {
     const parts = splitCsvRow(line)

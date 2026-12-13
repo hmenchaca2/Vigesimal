@@ -66,6 +66,9 @@ export function buildCodes(
     const payers: [string, number][] = []
     const gain = new Map<string, number>()
     for (const [value, occ] of counts) {
+      // A single occurrence cannot repay its declaration (" X1=value" costs at
+      // least as much as the cell it replaces), so skip the estimator calls.
+      if (occ < 2) continue
       const g = occ * (est(`,${encodeScalar(value)}`) - codeCost) - est(` X1=${codesValue(value)}`)
       if (g > 0) {
         payers.push([value, occ])

@@ -23,6 +23,8 @@ export function validateRecords(records: Record<string, unknown>[], schema?: Vig
   if (!Array.isArray(records)) throw new Error('Expected an array of flat records')
   if (schema) validateSchema(schema)
   const types = new Map<string, string>()
+  const byName = new Map(schema?.fields.map(f => [f.name, f]))
+  const checkedKeys = new Set<string>()
   for (const [index, row] of records.entries()) {
     if (!row || typeof row !== 'object' || Array.isArray(row) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(row))) {
@@ -30,8 +32,11 @@ export function validateRecords(records: Record<string, unknown>[], schema?: Vig
     }
     if (Object.getOwnPropertySymbols(row).length) throw new Error(`Row ${index}: symbol keys are unsupported`)
     for (const key of Object.keys(row)) {
-      validateField(key)
-      const field = schema?.fields.find(f => f.name === key)
+      if (!checkedKeys.has(key)) {
+        validateField(key)
+        checkedKeys.add(key)
+      }
+      const field = byName.get(key)
       if (schema && !field) throw new Error(`Row ${index}: field ${key} is missing from schema`)
       const value = row[key]
       if (value === null || value === undefined) continue

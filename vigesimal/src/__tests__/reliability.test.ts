@@ -66,7 +66,8 @@ describe('strict rejection', () => {
     valid.replace('1 rows', '2 rows'), valid.replace('hello,1', 'hello'),
     valid.replace('hello,1', 'hello,1,extra'), valid.replace('hello,1', '"hello,1'),
     valid.replace('hello,1', '"hello"junk,1'), valid.replace('hello,1', 'hello,no'),
-    valid.replace('fields: x,y', 'fields: x,x'), valid.replace('string,numeric', 'string,nope'),
+    valid.replace('fields: x,y', 'fields: x,x'), valid.replace('str,num', 'str,nope'),
+    valid.replace('\n\nhello', '\nhello'), valid.replace('\n\nhello', '\nnull: x\n\nhello'),
   ])('rejects malformed blocks', block => expect(() => decode(block)).toThrow())
   it('rejects schema mismatch and omitted source fields', () => {
     const schema = inferSchema('t', [{ x: 1 }])
@@ -106,5 +107,25 @@ describe('boolean deltas', () => {
     expect(encodeDelta({ ok: false })).toBe('~ok=false')
     expect(decodeDelta('~ok=false', schema)).toEqual({ ok: false })
     expect(decodeDelta('~ok=1', schema)).toEqual({ ok: true })
+  })
+})
+
+describe('compact header', () => {
+  it('writes short type names and omits the null legend when no cell is null', () => {
+    const block = encode([{ id: 1, ok: true, s: 'a' }])
+    expect(block).toBe('## data: 1 rows\nfields: id,ok,s\ntypes: num,bool,str\n\n1,true,a\n')
+    expect(decode(block)).toEqual([{ id: 1, ok: true, s: 'a' }])
+  })
+
+  it('keeps the null legend when a null cell is present', () => {
+    const rows = [{ id: 1, s: null }, { id: 2, s: '_' }]
+    const block = encode(rows)
+    expect(block).toContain('\nnull: _\n\n1,_\n2,"_"\n')
+    expect(decode(block)).toEqual(rows)
+  })
+
+  it('still decodes long type names', () => {
+    const block = '## t: 1 rows\nfields: a,b,c\ntypes: numeric,boolean,string\nnull: _\n\n1,true,x\n'
+    expect(decode(block)).toEqual([{ a: 1, b: true, c: 'x' }])
   })
 })

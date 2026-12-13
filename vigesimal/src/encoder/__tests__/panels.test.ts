@@ -25,7 +25,7 @@ describe('encodeHeader', () => {
     expect(h.split('\n')).toEqual([
       '## employees: 3 rows',
       'fields: id,department,active',
-      'types: numeric,string,boolean',
+      'types: num,str,bool',
       'codes: D1=Engineering',
       LEGEND,
       '',

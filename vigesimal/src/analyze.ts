@@ -2,7 +2,7 @@ import { encode, decode, type EncodeOptions } from './api'
 import { estTokens } from './encoder/codes'
 import { inferSchema } from './schema/infer'
 import { validateName, validateRecords } from './schema/validate'
-import { encodeHeader, encodeRow } from './encoder/panels'
+import { encodeHeader, encodeBody, hasNullCell } from './encoder/panels'
 import type { VigesimalSchema } from './types'
 
 export interface AnalyzeOptions extends EncodeOptions {
@@ -86,8 +86,8 @@ export function analyze(data: unknown, options: AnalyzeOptions = {}): Analysis {
     encoded = encode(rows, { ...options, schema, est: count })
     if (rows.length && encoded.includes('\ncodes: ')) {
       const codes = new Map<string, Map<string, string>>()
-      const uncoded = encodeHeader(options.name ?? 'data', rows.length, schema!, codes) +
-        rows.map(row => encodeRow(row, schema!, codes)).join('\n') + '\n'
+      const uncoded = encodeHeader(options.name ?? 'data', rows.length, schema!, codes, hasNullCell(rows, schema!)) +
+        encodeBody(rows, schema!, codes)
       if (count(uncoded) <= count(encoded)) encoded = uncoded
     }
     const decoded = decode(encoded)

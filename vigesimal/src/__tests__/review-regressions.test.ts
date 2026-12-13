@@ -37,9 +37,9 @@ describe('duplicate JSON keys', () => {
 it('codex distinguishes strings, numbers and booleans and validates schemas', () => {
   const outputs = ['1', 1, true].map(v => buildCodex(inferSchema('data', [{ v }])))
   expect(new Set(outputs).size).toBe(3)
-  expect(outputs[0]).toContain('types: string')
-  expect(outputs[1]).toContain('types: numeric')
-  expect(outputs[2]).toContain('types: boolean')
+  expect(outputs[0]).toContain('types: str')
+  expect(outputs[1]).toContain('types: num')
+  expect(outputs[2]).toContain('types: bool')
   expect(() => buildCodex({ name: 'bad\nname', fields: [] })).toThrow()
 })
 
@@ -48,7 +48,7 @@ it('compares dictionary and uncoded candidates using full real-token counts', ()
   const est = (text: string) => tokenizer.encode(text, [], []).length
   const rows = Array.from({ length: 3 }, (_, id) => ({ value: 'a'.repeat(40), id }))
   const schema = inferSchema('data', rows)
-  const uncoded = encodeHeader('data', rows.length, schema, new Map()) +
+  const uncoded = encodeHeader('data', rows.length, schema, new Map(), false) +
     rows.map(row => encodeRow(row, schema, new Map())).join('\n') + '\n'
   expect(est(encode(rows, { est }))).toBeGreaterThan(est(uncoded))
   const report = analyze(rows, { est })

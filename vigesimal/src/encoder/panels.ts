@@ -1,4 +1,4 @@
-import type { DeltaMap, VigesimalSchema } from '../types'
+import type { DeltaMap, FieldType, VigesimalSchema } from '../types'
 import { encodeScalar, quoteCsv } from './scalars'
 import { buildCodes, codesValue, type TokenEstimator } from './codes'
 import { validateField, validateName, validateRecords, validateSchema } from '../schema/validate'
@@ -9,16 +9,34 @@ export const LEGACY_LEGEND = 'bool: 1=yes 0=no  null: _'
 
 export type CodeTable = Map<string, Map<string, string>>
 
+/** Wire spellings of field types. Each is one token after a comma in
+ * o200k/cl100k ("numeric" and "boolean" cost two); decoders accept both. */
+export const TYPE_WIRE: Record<FieldType, string> = { string: 'str', numeric: 'num', boolean: 'bool' }
+export const TYPE_FROM_WIRE: Record<string, FieldType> = {
+  str: 'string', num: 'numeric', bool: 'boolean', string: 'string', numeric: 'numeric', boolean: 'boolean',
+}
+
+export function typesLine(schema: VigesimalSchema): string {
+  return `types: ${schema.fields.map(f => TYPE_WIRE[f.type]).join(',')}`
+}
+
+/** True when any cell would be written as null ("_"). */
+export function hasNullCell(records: Record<string, unknown>[], schema: VigesimalSchema): boolean {
+  return records.some(r => schema.fields.some(f => r[f.name] === null || r[f.name] === undefined ||
+    !Object.prototype.hasOwnProperty.call(r, f.name)))
+}
+
 export function encodeHeader(
   name: string,
   rowCount: number,
   schema: VigesimalSchema,
-  codes: CodeTable
+  codes: CodeTable,
+  hasNull = true
 ): string {
   validateName(name)
   validateSchema(schema)
   const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map(f => f.name).join(',')}`]
-  lines.push(`types: ${schema.fields.map(f => f.type).join(',')}`)
+  lines.push(typesLine(schema))
   if (codes.size > 0) {
     const pairs: string[] = []
     for (const field of schema.fields) {
@@ -28,9 +46,11 @@ export function encodeHeader(
     }
     lines.push('codes: ' + pairs.join(' '))
   }
-  lines.push(LEGEND)
+  // The null legend is only needed when a "_" cell appears.
+  if (hasNull) lines.push(LEGEND)
   // Blank line separates header from data rows (canonical wire format,
-  // matches the benchmarked Python reference encoder)
+  // matches the benchmarked Python reference encoder); required when the
+  // legend is omitted.
   lines.push('')
   lines.push('')
   return lines.join('\n')
@@ -42,19 +62,41 @@ export function encodeRow(
   codes: CodeTable
 ): string {
   validateRecords([record], schema)
-  const assigned = new Set([...codes.values()].flatMap(m => [...m.values()]))
+  return renderRow(record, schema, codes, assignedCodes(codes))
+}
+
+function assignedCodes(codes: CodeTable): Set<string> {
+  return new Set([...codes.values()].flatMap(m => [...m.values()]))
+}
+
+// Unvalidated row rendering; callers validate the records once up front.
+function renderRow(
+  record: Record<string, unknown>,
+  schema: VigesimalSchema,
+  codes: CodeTable,
+  assigned: Set<string>
+): string {
   return schema.fields
     .map(f => {
       const v = Object.prototype.hasOwnProperty.call(record, f.name) ? record[f.name] : undefined
-      const fieldCodes = codes.get(f.name)
-      if (fieldCodes && typeof v === 'string') {
-        const code = fieldCodes.get(v)
+      if (typeof v === 'string') {
+        const code = codes.get(f.name)?.get(v)
         if (code !== undefined) return code
+        if (assigned.has(v)) return quoteCsv(v)
       }
-      if (typeof v === 'string' && assigned.has(v)) return quoteCsv(v)
       return encodeScalar(v)
     })
     .join(',')
+}
+
+/** Encode validated rows with a given code table (no re-validation per row). */
+export function encodeBody(
+  records: Record<string, unknown>[],
+  schema: VigesimalSchema,
+  codes: CodeTable
+): string {
+  const assigned = assignedCodes(codes)
+  return records.map(r => renderRow(r, schema, codes, assigned)).join('\n') + '\n'
 }
 
 export function encodeTabular(
@@ -67,9 +109,8 @@ export function encodeTabular(
   validateRecords(records, schema)
   if (records.length === 0) return `## ${name}: 0 rows\n`
   const codes = buildCodes(schema.fields.map(f => f.name), records, est)
-  const header = encodeHeader(name, records.length, schema, codes)
-  const rows = records.map(r => encodeRow(r, schema, codes))
-  return header + rows.join('\n') + '\n'
+  return encodeHeader(name, records.length, schema, codes, hasNullCell(records, schema)) +
+    encodeBody(records, schema, codes)
 }
 
 // Keyed delta: ~field=value pairs, comma-separated. undefined -> ~field (no

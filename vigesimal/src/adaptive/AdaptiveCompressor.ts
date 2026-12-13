@@ -1,6 +1,6 @@
 import type { CompressResult, CompressorSession } from '../types'
 import { Panel } from '../types'
-import { encodeTabular, encodeRow, encodeHeader, encodeDelta } from '../encoder/panels'
+import { encodeTabular, encodeRow, encodeHeader, encodeDelta, hasNullCell } from '../encoder/panels'
 import { DeltaTracker } from '../delta/DeltaTracker'
 import type { SchemaRegistry } from '../schema/SchemaRegistry'
 import { selectPanels } from './select'
@@ -63,7 +63,7 @@ export class AdaptiveCompressor {
         })
         const output =
           deltaResult.type === 'reset'
-            ? encodeHeader(schemaName, 1, schema, new Map()) + encodeRow(state, schema, new Map()) + '\n'
+            ? encodeHeader(schemaName, 1, schema, new Map(), hasNullCell([state], schema)) + encodeRow(state, schema, new Map()) + '\n'
             : encodeDelta(deltaResult.delta)
         return { output, panelsUsed: panels, stats: makeStats(JSON.stringify(state), output) }
       },
