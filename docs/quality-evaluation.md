@@ -17,10 +17,21 @@ This builds the current library, verifies JSON-value round trips for compact
 JSON, official TOON and typed Vigesimal, derives deterministic gold answers,
 randomizes conditions with a recorded seed, and writes `requests.jsonl` plus a
 hashed manifest under `benchmark/quality-runs/pilot-01/`. It makes no model
-calls. Nested datasets are recorded as excluded instead of being flattened.
+calls. Each dataset gets 24 questions by default (`--questions-per-dataset`),
+sampled across the whole payload. Half target values that a Vigesimal block
+writes as dictionary codes, while any remain, so code lookups are tested.
+
+Two datasets cover what flat records cannot: `support_tickets` has missing, null
+and empty fields, and `project_issues` has nested objects and lists. Half of
+their questions ask whether a field is a value, null or missing, how many records
+lack it, or what a list holds. Every format gets the same question text, which
+describes nesting in words rather than as dotted paths. A Vigesimal prompt
+explains empty cells, `nested:` and `json` columns only when its block uses them;
+the manifest records the exact wording. A single object that is not an array of
+records, such as `config`, is recorded as excluded.
 
 To prepare the same experiment from a directory of sanitized real workloads,
-place one flat JSON record array in each `.json` file and run:
+place one JSON array of records in each `.json` file and run:
 
 ```bash
 npm run quality:prepare -- \
@@ -36,14 +47,21 @@ To send a prepared run to Claude (sign in with `ant auth login`, or set
 
 ```bash
 npm run quality:run -- --run ../benchmark/quality-runs/pilot-01 --model claude-haiku-5-5
-npm run quality:run -- --run ../benchmark/quality-runs/pilot-01 --model claude-haiku-5-5 --yes
+npm run quality:run -- --run ../benchmark/quality-runs/pilot-01 --model claude-haiku-5-5 --max-cost 1.5 --yes
 ```
 
-The runner is resumable; re-running retries only failed requests. It never
-falls back to another model, so every response comes from the named model.
+The default run is 2,016 requests, estimated at about $1.22 on Haiku 5.5, so it
+needs a cap above the default. `--model` is required. A run is refused when its estimate exceeds `--max-cost`
+(default $1), and sending stops once reported usage reaches the cap; replies
+already in flight can overshoot it slightly. The cap applies to each invocation.
+Prices are listed in `scripts/quality-run-lib.mjs`; check them before a large run.
+
+The runner is resumable; re-running retries failed requests and sends any that
+remain. Each response records its model and effort, and the runner and scorer
+both refuse to mix them. Prepare a separate run for each model.
 
 Provider responses use one JSON object per line with `requestId`, `response`,
-and optional `inputTokens`, `outputTokens`, `latencyMs`, or `error`. Score them
+and optional `inputTokens`, `outputTokens`, `latencyMs`, `error`, `model`, or `effort`. Score them
 without an LLM judge:
 
 ```bash
@@ -53,10 +71,28 @@ npm run quality:score -- \
 ```
 
 The report separates provider failures from wrong answers and shows both
-completion rate and accuracy conditional on completed calls. It also reports a
-question-clustered paired bootstrap interval and predeclared gates: at least 30%
-input reduction, at least 99% completion, and no more than a one-percentage-point
-accuracy regression at the lower 95% confidence bound. Run directories
+completion rate and accuracy conditional on completed calls. Completion counts
+every prepared request, so unanswered ones lower it. Accuracy differences use a
+question-clustered paired bootstrap, over all questions and over those needing a
+code lookup. Short codes are also compared directly with default codes. Accuracy is also
+reported per dataset, with a separate comparison for the sparse and nested ones.
+The gates use all questions, so read that comparison too: 48 questions can show a
+large problem but cannot confirm a small difference.
+
+Each format gets a verdict against predeclared gates: at least 30% input
+reduction, at least 99% completion (JSON baseline included), and no more than a
+one-percentage-point accuracy regression at the lower 95% confidence bound.
+
+| Verdict | Meaning |
+|---|---|
+| `pass` | Every gate is met, with at least 100 questions compared |
+| `fail` | Input reduction is too small, or the whole interval is below -1pp |
+| `incomplete` | Too many missing or failed responses |
+| `inconclusive` | Fewer than 100 questions, or the interval spans -1pp |
+
+Only `pass` is a pass. One percentage point is a strict limit: the default 168
+questions show large regressions, but a few answers that differ between formats
+make the result inconclusive. Add questions before adding repetitions. Run directories
 are ignored by Git because prompts and responses may contain pilot data; publish
 only reviewed, sanitized artifacts.
 
@@ -69,7 +105,7 @@ Do not use the historical hard-coded pricing table for a new budget estimate.
    dataset hashes, harness hash and question set in a manifest.
 2. Use the same tasks and selected fields for every encoder. Compare compact
    JSON, official TOON, typed Vigesimal and CSV on the flat track. Compare only
-   applicable formats on nested data; never flatten one condition silently.
+   formats that represent sparse and nested data losslessly on those datasets.
 3. Prepare a fixed retrieval/filtering task set and a separately reported
    aggregation set. Generate gold answers with code, not an LLM judge.
 4. Repeat each format/question at least three times with fixed output limits,

@@ -1,0 +1,485 @@
+[
+  {
+    "id": "TCK-1001",
+    "status": "closed",
+    "priority": "low",
+    "channel": "phone",
+    "assignee": "Kenji Ito",
+    "resolution_hours": 27,
+    "satisfaction": 3
+  },
+  {
+    "id": "TCK-1002",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "phone",
+    "assignee": "Priya Shah",
+    "resolution_hours": 91,
+    "satisfaction": null,
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1003",
+    "status": "closed",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": "Tom Becker",
+    "resolution_hours": 43,
+    "satisfaction": 4,
+    "escalated": true,
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1004",
+    "status": "pending",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": null,
+    "escalated": true,
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1005",
+    "status": "open",
+    "priority": "normal",
+    "channel": "chat",
+    "escalated": true
+  },
+  {
+    "id": "TCK-1006",
+    "status": "open",
+    "priority": "normal",
+    "channel": "phone",
+    "assignee": "Priya Shah"
+  },
+  {
+    "id": "TCK-1007",
+    "status": "closed",
+    "priority": "high",
+    "channel": "phone",
+    "assignee": null,
+    "resolution_hours": 79,
+    "satisfaction": 1
+  },
+  {
+    "id": "TCK-1008",
+    "status": "closed",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": null,
+    "resolution_hours": 39
+  },
+  {
+    "id": "TCK-1009",
+    "status": "pending",
+    "priority": "low",
+    "channel": "email",
+    "assignee": "Tom Becker",
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1010",
+    "status": "pending",
+    "priority": "high",
+    "channel": "email",
+    "assignee": null
+  },
+  {
+    "id": "TCK-1011",
+    "status": "closed",
+    "priority": "high",
+    "channel": "chat",
+    "resolution_hours": 23,
+    "satisfaction": 4,
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1012",
+    "status": "closed",
+    "priority": "low",
+    "channel": "phone",
+    "resolution_hours": 63,
+    "satisfaction": null
+  },
+  {
+    "id": "TCK-1013",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "phone",
+    "assignee": null,
+    "resolution_hours": 54,
+    "satisfaction": 4,
+    "note": "customer will call back"
+  },
+  {
+    "id": "TCK-1014",
+    "status": "open",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": "Lucia Romero",
+    "escalated": true
+  },
+  {
+    "id": "TCK-1015",
+    "status": "pending",
+    "priority": "high",
+    "channel": "chat",
+    "assignee": "Priya Shah"
+  },
+  {
+    "id": "TCK-1016",
+    "status": "pending",
+    "priority": "high",
+    "channel": "email",
+    "assignee": null,
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1017",
+    "status": "open",
+    "priority": "high",
+    "channel": "chat",
+    "assignee": null
+  },
+  {
+    "id": "TCK-1018",
+    "status": "pending",
+    "priority": "normal",
+    "channel": "phone",
+    "escalated": false,
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1019",
+    "status": "open",
+    "priority": "high",
+    "channel": "chat",
+    "assignee": null
+  },
+  {
+    "id": "TCK-1020",
+    "status": "pending",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": "Tom Becker"
+  },
+  {
+    "id": "TCK-1021",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "chat",
+    "assignee": "Tom Becker",
+    "resolution_hours": 42
+  },
+  {
+    "id": "TCK-1022",
+    "status": "closed",
+    "priority": "high",
+    "channel": "email",
+    "assignee": "Kenji Ito",
+    "resolution_hours": 8,
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1023",
+    "status": "open",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": "Tom Becker"
+  },
+  {
+    "id": "TCK-1024",
+    "status": "pending",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": null,
+    "note": "customer will call back"
+  },
+  {
+    "id": "TCK-1025",
+    "status": "closed",
+    "priority": "low",
+    "channel": "phone",
+    "assignee": "Lucia Romero",
+    "resolution_hours": 89
+  },
+  {
+    "id": "TCK-1026",
+    "status": "pending",
+    "priority": "high",
+    "channel": "email",
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1027",
+    "status": "closed",
+    "priority": "high",
+    "channel": "chat",
+    "assignee": "Priya Shah",
+    "resolution_hours": 69,
+    "satisfaction": 4
+  },
+  {
+    "id": "TCK-1028",
+    "status": "pending",
+    "priority": "normal",
+    "channel": "phone",
+    "assignee": "Tom Becker"
+  },
+  {
+    "id": "TCK-1029",
+    "status": "pending",
+    "priority": "high",
+    "channel": "email",
+    "assignee": "Kenji Ito",
+    "escalated": false,
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1030",
+    "status": "open",
+    "priority": "normal",
+    "channel": "email"
+  },
+  {
+    "id": "TCK-1031",
+    "status": "pending",
+    "priority": "low",
+    "channel": "phone",
+    "assignee": "Lucia Romero",
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1032",
+    "status": "open",
+    "priority": "normal",
+    "channel": "chat",
+    "assignee": "Tom Becker",
+    "note": "customer will call back"
+  },
+  {
+    "id": "TCK-1033",
+    "status": "open",
+    "priority": "low",
+    "channel": "phone",
+    "assignee": "Tom Becker"
+  },
+  {
+    "id": "TCK-1034",
+    "status": "open",
+    "priority": "high",
+    "channel": "phone"
+  },
+  {
+    "id": "TCK-1035",
+    "status": "open",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": "Priya Shah",
+    "note": "duplicate report"
+  },
+  {
+    "id": "TCK-1036",
+    "status": "pending",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": "Tom Becker"
+  },
+  {
+    "id": "TCK-1037",
+    "status": "open",
+    "priority": "high",
+    "channel": "chat",
+    "assignee": "Tom Becker"
+  },
+  {
+    "id": "TCK-1038",
+    "status": "closed",
+    "priority": "high",
+    "channel": "email",
+    "resolution_hours": 79,
+    "satisfaction": null,
+    "escalated": false,
+    "note": "customer will call back"
+  },
+  {
+    "id": "TCK-1039",
+    "status": "closed",
+    "priority": "high",
+    "channel": "phone",
+    "assignee": "Kenji Ito",
+    "resolution_hours": 41,
+    "escalated": true,
+    "note": ""
+  },
+  {
+    "id": "TCK-1040",
+    "status": "closed",
+    "priority": "high",
+    "channel": "chat",
+    "assignee": "Priya Shah",
+    "resolution_hours": 85,
+    "escalated": true,
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1041",
+    "status": "pending",
+    "priority": "high",
+    "channel": "email",
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1042",
+    "status": "open",
+    "priority": "low",
+    "channel": "phone",
+    "assignee": null,
+    "escalated": false,
+    "note": "duplicate report"
+  },
+  {
+    "id": "TCK-1043",
+    "status": "pending",
+    "priority": "low",
+    "channel": "phone",
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1044",
+    "status": "pending",
+    "priority": "low",
+    "channel": "email",
+    "assignee": null,
+    "escalated": true
+  },
+  {
+    "id": "TCK-1045",
+    "status": "pending",
+    "priority": "high",
+    "channel": "phone",
+    "assignee": null
+  },
+  {
+    "id": "TCK-1046",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": null,
+    "resolution_hours": 69,
+    "satisfaction": 3,
+    "escalated": true
+  },
+  {
+    "id": "TCK-1047",
+    "status": "open",
+    "priority": "high",
+    "channel": "phone",
+    "assignee": "Priya Shah"
+  },
+  {
+    "id": "TCK-1048",
+    "status": "open",
+    "priority": "low",
+    "channel": "email",
+    "assignee": "Kenji Ito",
+    "escalated": true,
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1049",
+    "status": "open",
+    "priority": "low",
+    "channel": "chat",
+    "assignee": "Priya Shah",
+    "escalated": false
+  },
+  {
+    "id": "TCK-1050",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": "Lucia Romero",
+    "resolution_hours": 94,
+    "note": "refund requested"
+  },
+  {
+    "id": "TCK-1051",
+    "status": "pending",
+    "priority": "high",
+    "channel": "email",
+    "assignee": "Priya Shah"
+  },
+  {
+    "id": "TCK-1052",
+    "status": "open",
+    "priority": "normal",
+    "channel": "chat",
+    "assignee": "Tom Becker",
+    "note": ""
+  },
+  {
+    "id": "TCK-1053",
+    "status": "closed",
+    "priority": "high",
+    "channel": "email",
+    "assignee": "Priya Shah",
+    "resolution_hours": 6,
+    "escalated": true,
+    "note": "waiting on parts"
+  },
+  {
+    "id": "TCK-1054",
+    "status": "open",
+    "priority": "low",
+    "channel": "chat"
+  },
+  {
+    "id": "TCK-1055",
+    "status": "open",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": "Lucia Romero",
+    "note": "duplicate report"
+  },
+  {
+    "id": "TCK-1056",
+    "status": "open",
+    "priority": "high",
+    "channel": "chat",
+    "escalated": false
+  },
+  {
+    "id": "TCK-1057",
+    "status": "pending",
+    "priority": "low",
+    "channel": "phone",
+    "note": "customer will call back"
+  },
+  {
+    "id": "TCK-1058",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": "Lucia Romero",
+    "resolution_hours": 73,
+    "note": "duplicate report"
+  },
+  {
+    "id": "TCK-1059",
+    "status": "closed",
+    "priority": "normal",
+    "channel": "email",
+    "assignee": null,
+    "resolution_hours": 70,
+    "escalated": true
+  },
+  {
+    "id": "TCK-1060",
+    "status": "open",
+    "priority": "high",
+    "channel": "phone",
+    "assignee": null,
+    "note": "duplicate report"
+  }
+]

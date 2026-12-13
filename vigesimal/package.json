@@ -28,10 +28,11 @@
     "sync:playground": "npm run build && node scripts/sync-playground.mjs",
     "check:playground": "node scripts/sync-playground.mjs --check",
     "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "benchmark:check": "npm run build && node scripts/benchmark.mjs --check",
     "quality:prepare": "npm run build && node scripts/quality-eval.mjs prepare",
     "quality:score": "node scripts/quality-eval.mjs score",
     "quality:run": "node scripts/quality-run.mjs",
-    "quality:test": "node --test scripts/quality-eval.test.mjs",
+    "quality:test": "npm run build && node --test scripts/quality-eval.test.mjs",
     "test:package": "npm run build && node scripts/smoke-package.mjs"
   },
   "devDependencies": {
@@ -43,7 +44,7 @@
     "js-tiktoken": "1.0.21",
     "tsup": "^8.0.0",
     "typescript": "^5.4.0",
-    "vitest": "5.0.0"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=18"
