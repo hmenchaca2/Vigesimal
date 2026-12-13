@@ -20,6 +20,13 @@ assert.throws(() => execFileSync(process.execPath, ['bin/vigesimal.mjs', 'analyz
 assert.throws(() => execFileSync(process.execPath, ['bin/vigesimal.mjs', 'analyze', '-', '--json'], {
   cwd: packageDir, input: '[{"id":1,"\\u0069d":2}]', stdio: ['pipe', 'pipe', 'pipe'],
 }), /Duplicate JSON key/)
+const cli = (args, input) => execFileSync(process.execPath, ['bin/vigesimal.mjs', ...args], { cwd: packageDir, input, encoding: 'utf8', stdio: 'pipe' })
+// Windows tools often write a byte-order mark; flags may come in any position.
+assert.equal(JSON.parse(cli(['analyze', '-', '--json'], '\uFEFF[{"id":"00123"}]')).roundTrip, true)
+assert.equal(JSON.parse(cli(['analyze', '--json', '--codes', 'short', '-'], '[{"id":"00123"}]')).roundTrip, true)
+for (const args of [['analyze'], ['analyze', '-', 'extra'], ['analyze', '-', '--jsn'], ['analyze', '-', '--codes']]) {
+  assert.throws(() => cli(args, '[]'), /vigesimal: /)
+}
 // The source checkout includes the optional tokenizer dependency.
 for (const tokenizer of ['o200k_base', 'cl100k_base']) {
   const counted = JSON.parse(execFileSync(process.execPath, ['bin/vigesimal.mjs', 'analyze', '-', '--json', '--tokenizer', tokenizer], {

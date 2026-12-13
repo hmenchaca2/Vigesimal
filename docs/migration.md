@@ -10,10 +10,12 @@ release, not silently replace 1.0.0. The working tree is not a published release
    schema they now preserve string/null values, rather than guessing numbers.
 4. Literal underscores and empty strings are quoted. Multiline values and
    cross-column dictionary collisions now round-trip correctly.
-5. Malformed blocks and schema mismatches now throw. Unsupported nested values,
-   mixed columns, nonfinite numbers and negative zero also throw.
-6. Missing/undefined fields still normalize to null. Use `analyze` on JSON input
-   to retain sparse record shape through fallback.
+5. Malformed blocks and schema mismatches now throw. So do mixed columns, nonfinite
+   numbers, negative zero and, in `encode` without `nested: 'flatten'`, nested
+   values.
+6. `encode` still normalizes missing/undefined fields to null. Pass
+   `missing: 'keep'`, or use `analyze`, to keep them missing. Such blocks have a
+   `missing: empty` header line, which older decoders reject.
 7. Compression statistics can be negative when encoding expands a payload.
 8. Unknown/duplicate delta fields are rejected; update your explicit schema.
 9. Deletion now has its own delta syntax: `~field=` (no value) deletes a
@@ -30,6 +32,9 @@ release, not silently replace 1.0.0. The working tree is not a published release
     tab by measured size). This decoder reads all of these and the older
     spellings; parsers that split rows on commas must detect tabs from the
     `fields:` line.
+12. `analyze` now writes nested records as blocks when that is smaller, with a
+    `nested:` line and `json` columns. Older decoders reject these. If a
+    consumer expected nested data to arrive as JSON, check `format`.
 
 Run saved fixtures through both producers and consumers before rollout. Re-run
 model-quality tests: the old benchmark does not validate the new payloads.

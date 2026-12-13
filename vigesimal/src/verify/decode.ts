@@ -1,7 +1,9 @@
 import type { FieldType, VigesimalSchema } from '../types'
 import { decodeScalar, splitCsvRow } from '../encoder/scalars'
 import { validateField, validateSchema } from '../schema/validate'
-import { LEGEND, LEGACY_LEGEND, TYPE_FROM_WIRE } from '../encoder/panels'
+import { LEGEND, LEGACY_LEGEND, MISSING_LEGEND, JSON_WIRE, NESTED_PREFIX, TYPE_FROM_WIRE } from '../encoder/panels'
+import { columnParents, unflattenRow } from '../encoder/flatten'
+import { parseJson } from '../parseJson'
 
 // Quoted values may span physical lines, including dictionary declarations.
 function logicalLines(encoded: string): string[] {
@@ -47,15 +49,20 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   }
   let i = 2
   let types: FieldType[] = schema?.fields.map(f => f.type) ?? fields.map(() => 'string')
+  let json: boolean[] = []
   if (lines[i]?.startsWith('types: ')) {
-    const declared = lines[i++].slice(7).split(sep).map(t =>
+    const wire = lines[i++].slice(7).split(sep)
+    const declared = wire.map(t => t === JSON_WIRE ? 'string' :
       Object.prototype.hasOwnProperty.call(TYPE_FROM_WIRE, t) ? TYPE_FROM_WIRE[t] : undefined)
     if (declared.length !== fields.length || declared.some(t => t === undefined)) {
       throw new Error('Invalid type declaration')
     }
-    if (schema && declared.some((t, index) => t !== types[index])) throw new Error('Schema types do not match the block')
+    json = wire.map(t => t === JSON_WIRE)
+    if (schema && declared.some((t, index) => json[index] || t !== types[index])) throw new Error('Schema types do not match the block')
     types = declared as FieldType[]
   }
+  let parents: (string | undefined)[] | null = null
+  if (lines[i]?.startsWith(NESTED_PREFIX)) parents = columnParents(fields, lines[i++].slice(NESTED_PREFIX.length).split(sep))
   const codes = new Map<string, string>()
   if (lines[i]?.startsWith('codes: ')) {
     let src = lines[i++].slice(7)
@@ -67,6 +74,8 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
       src = src.slice(pair[0].length)
     }
   }
+  const sparse = lines[i] === MISSING_LEGEND
+  if (sparse) i++
   const legend = lines[i]
   const legacyBool = legend === LEGACY_LEGEND
   if (legend === LEGEND || legacyBool) {
@@ -82,15 +91,17 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   for (const line of lines.slice(i)) {
     const parts = splitCsvRow(line, sep)
     if (parts.length !== fields.length) throw new Error(`Row ${out.length}: field count mismatch`)
-    const entries = fields.map((field, index) => {
+    const entries = fields.flatMap((field, index): [number, unknown][] => {
       const part = parts[index]
+      if (sparse && part === '') return []
       if (!part.startsWith('"') && codes.has(part)) {
         if (types[index] !== 'string') throw new Error(`Dictionary code in non-string field ${field}`)
-        return [field, codes.get(part)]
+        return [[index, codes.get(part)]]
       }
-      return [field, decodeScalar(part, types[index], legacyBool)]
-    })
-    out.push(Object.fromEntries(entries))
+      return [[index, decodeScalar(part, types[index], legacyBool)]]
+    }).map(([index, value]): [string, unknown, string | undefined] =>
+      [fields[index], json[index] && value !== null ? parseJson(value as string) : value, parents?.[index]])
+    out.push(parents ? unflattenRow(entries) : Object.fromEntries(entries))
   }
   if (out.length !== count) throw new Error(`Row count mismatch: expected ${count}, got ${out.length}`)
   return out

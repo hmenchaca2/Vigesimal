@@ -1,12 +1,12 @@
-import { encode, decode, type EncodeOptions } from './api'
+import { decode, type EncodeOptions } from './api'
 import { estTokens } from './encoder/codes'
-import { inferSchema } from './schema/infer'
-import { validateName, validateRecords } from './schema/validate'
-import { encodeHeader, encodeBody, hasNullCell } from './encoder/panels'
-import type { VigesimalSchema } from './types'
+import { flattenRecords, type FlatRecords } from './encoder/flatten'
+import { sameJson, toJsonData } from './json'
+import { validateName, validateOptions, validateRecords } from './schema/validate'
+import { encodeHeader, encodeTabular, encodeBody, hasMissingCell, hasNullCell } from './encoder/panels'
 import type { Separator } from './encoder/scalars'
 
-export interface AnalyzeOptions extends EncodeOptions {
+export interface AnalyzeOptions extends Omit<EncodeOptions, 'missing' | 'nested'> {
   /** Label for the supplied counter, e.g. o200k_base. Never inferred. */
   tokenizer?: string
 }
@@ -26,29 +26,12 @@ export interface Analysis {
   warnings: string[]
 }
 
-// JSON fallback must never silently discard non-JSON values or cycles.
-function validateJson(value: unknown, ancestors = new Set<object>()): void {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
-  if (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0)) return
-  if (typeof value !== 'object' || !value) throw new Error('Analysis requires JSON-compatible data')
-  if (ancestors.has(value)) throw new Error('Analysis requires acyclic JSON data')
-  if (!Array.isArray(value) && ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
-    throw new Error('Analysis requires plain JSON objects')
-  }
-  if (Object.getOwnPropertySymbols(value).length) throw new Error('Symbol keys are not JSON-compatible')
-  ancestors.add(value)
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i++) validateJson(value[i], ancestors)
-  } else {
-    for (const entry of Object.values(value)) validateJson(entry, ancestors)
-  }
-  ancestors.delete(value)
-}
-
 /** Analyze complete payloads locally. Falls back to compact JSON unless a
  * supported, verified Vigesimal block is strictly smaller by the counter. */
-export function analyze(data: unknown, options: AnalyzeOptions = {}): Analysis {
-  validateJson(data)
+export function analyze(input: unknown, options: AnalyzeOptions = {}): Analysis {
+  validateOptions(options.separator, options.codes)
+  const notes = new Set<string>()
+  const data = toJsonData(input, notes)
   const json = JSON.stringify(data)
   const counter = options.est ?? estTokens
   const counts = new Map<string, number>()
@@ -61,52 +44,53 @@ export function analyze(data: unknown, options: AnalyzeOptions = {}): Analysis {
     return result
   }
   const inputTokens = count(json)
-  const warnings: string[] = []
+  const warnings: string[] = [...notes]
   let supported = false
   let roundTrip = false
   let encoded: string | null = null
-  let schema: VigesimalSchema | undefined
+  let flat: FlatRecords | undefined
   // Validate separately so tokenizer errors are not mislabeled as unsupported data.
   try {
-    if (!Array.isArray(data)) throw new Error('Vigesimal requires an array of flat records')
-    const rows = data as Record<string, unknown>[]
-    validateName(options.name ?? 'data')
-    schema = options.schema ?? inferSchema(options.name ?? 'data', rows)
+    if (!Array.isArray(data)) throw new Error('Vigesimal requires an array of records')
+    const name = options.name ?? 'data'
+    validateName(name)
+    const records = data as Record<string, unknown>[]
+    flat = options.schema ? { rows: records, schema: options.schema } : flattenRecords(name, records)
+    const { rows, schema } = flat
     validateRecords(rows, schema)
-    // Sparse records normalize to null, so use JSON when exact JSON shape matters.
-    const fields = schema.fields
-    if (rows.some(row => fields.some(f => !Object.prototype.hasOwnProperty.call(row, f.name)))) {
-      throw new Error('Sparse records normalize missing fields to null; keeping JSON preserves their shape')
-    }
+    // Records with mostly unrelated keys make a huge, nearly empty grid. Skip
+    // it before building or counting candidates (counters slow down sharply on
+    // long separator runs): its empty cells alone would outweigh the JSON.
+    const width = schema.fields.length
+    const emptyCells = rows.reduce((sum, row) => sum + width - Object.keys(row).length, 0)
+    if (emptyCells > json.length) throw new Error('Records share too few fields for a table; keeping JSON')
     supported = true
   } catch (error) {
     warnings.push((error as Error).message)
   }
   if (supported) {
-    const rows = data as Record<string, unknown>[]
+    const { rows, schema, layout } = flat!
     // Measure every candidate block (separator x dictionary) under the
     // supplied counter and keep the smallest; ties favor comma and no codes.
     const name = options.name ?? 'data'
-    const seps: Separator[] = options.separator && options.separator !== 'auto'
-      ? [options.separator] : schema!.fields.length > 1 ? [',', '\t'] : [',']
-    const hasNull = hasNullCell(rows, schema!)
+    const seps: Separator[] = schema.fields.length < 2 ? [','] // no separator to choose
+      : options.separator && options.separator !== 'auto' ? [options.separator] : [',', '\t']
+    const sparse = hasMissingCell(rows, schema)
+    const hasNull = hasNullCell(rows, schema, sparse)
     let best: string | null = null
     for (const sep of seps) {
-      const coded = encode(rows, { ...options, schema, est: count, separator: sep })
+      const coded = encodeTabular(name, rows, schema, count, sep, options.codes, 'keep', layout)
       const candidates = [coded]
       if (rows.length && coded.includes('\ncodes: ')) {
-        candidates.unshift(encodeHeader(name, rows.length, schema!, new Map(), hasNull, sep) +
-          encodeBody(rows, schema!, new Map(), sep))
+        candidates.unshift(encodeHeader(name, rows.length, schema, new Map(), hasNull, sep, sparse, layout) +
+          encodeBody(rows, schema, new Map(), sep, sparse))
       }
       for (const candidate of candidates) {
         if (best === null || count(candidate) < count(best)) best = candidate
       }
     }
     encoded = best!
-    const decoded = decode(encoded)
-    roundTrip = decoded.length === rows.length && decoded.every((row, index) =>
-      Object.keys(row).length === Object.keys(rows[index]).length &&
-      Object.keys(row).every(key => Object.is(row[key], rows[index][key])))
+    roundTrip = sameJson(decode(encoded), data)
     if (!roundTrip) warnings.push('Round-trip verification failed; keeping JSON')
   }
   const vigesimalTokens = encoded === null ? null : count(encoded)

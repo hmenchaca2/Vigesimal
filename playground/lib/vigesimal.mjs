@@ -179,8 +179,8 @@ function buildShortCodes(fields, records, est, sep) {
   const codes = /* @__PURE__ */ new Map();
   for (const { field, value } of candidates) {
     if (!free.length) break;
-    const own = [...value].filter((ch) => /[A-Za-z]/.test(ch)).map((ch) => ch.toUpperCase());
-    const pick = own.find((l) => free.includes(l)) ?? free.find((l) => l === l.toUpperCase()) ?? free[0];
+    const own2 = [...value].filter((ch) => /[A-Za-z]/.test(ch)).map((ch) => ch.toUpperCase());
+    const pick = own2.find((l) => free.includes(l)) ?? free.find((l) => l === l.toUpperCase()) ?? free[0];
     for (const variant of [pick.toUpperCase(), pick.toLowerCase()]) {
       if (free.includes(variant)) free.splice(free.indexOf(variant), 1);
     }
@@ -193,6 +193,20 @@ function buildShortCodes(fields, records, est, sep) {
 // src/schema/validate.ts
 function validateName(name) {
   if (!name || /["\r\n\x00-\x1f]/.test(name)) throw new Error("Dataset name must be nonempty, single-line, and contain no quotes");
+}
+function validateOptions(separator, codes, missing, nested) {
+  if (separator !== void 0 && ![",", "	", "auto"].includes(separator)) {
+    throw new Error(`Unknown separator: ${JSON.stringify(separator)}. Use ",", "\\t" or "auto"`);
+  }
+  if (codes !== void 0 && !["field", "short"].includes(codes)) {
+    throw new Error(`Unknown codes style: ${JSON.stringify(codes)}. Use "field" or "short"`);
+  }
+  if (missing !== void 0 && !["null", "keep"].includes(missing)) {
+    throw new Error(`Unknown missing option: ${JSON.stringify(missing)}. Use "null" or "keep"`);
+  }
+  if (nested !== void 0 && !["reject", "flatten"].includes(nested)) {
+    throw new Error(`Unknown nested option: ${JSON.stringify(nested)}. Use "reject" or "flatten"`);
+  }
 }
 function validateField(name) {
   if (!name || /[",=~\r\n\x00-\x1f]/.test(name)) throw new Error(`Unsupported field name: ${JSON.stringify(name)}`);
@@ -245,6 +259,7 @@ function validateRecords(records, schema) {
 
 // src/encoder/panels.ts
 var LEGEND = "null: _";
+var MISSING_LEGEND = "missing: empty";
 var LEGACY_LEGEND = "bool: 1=yes 0=no  null: _";
 var TYPE_WIRE = { string: "str", numeric: "num", boolean: "bool" };
 var TYPE_FROM_WIRE = {
@@ -255,18 +270,30 @@ var TYPE_FROM_WIRE = {
   numeric: "numeric",
   boolean: "boolean"
 };
-function typesLine(schema, sep = ",") {
-  return `types: ${schema.fields.map((f) => TYPE_WIRE[f.type]).join(sep)}`;
+var JSON_WIRE = "json";
+var NESTED_PREFIX = "nested: ";
+function typesLine(schema, sep = ",", json) {
+  return `types: ${schema.fields.map((f) => json?.has(f.name) ? JSON_WIRE : TYPE_WIRE[f.type]).join(sep)}`;
 }
-function hasNullCell(records, schema) {
-  return records.some((r) => schema.fields.some((f) => r[f.name] === null || r[f.name] === void 0 || !Object.prototype.hasOwnProperty.call(r, f.name)));
+function ownValue(record, field) {
+  return Object.prototype.hasOwnProperty.call(record, field) ? record[field] : void 0;
 }
-function encodeHeader(name, rowCount, schema, codes, hasNull = true, sep = ",") {
+function hasMissingCell(records, schema) {
+  return records.some((r) => schema.fields.some((f) => ownValue(r, f.name) === void 0));
+}
+function hasNullCell(records, schema, sparse = false) {
+  return records.some((r) => schema.fields.some((f) => {
+    const value = ownValue(r, f.name);
+    return value === null || value === void 0 && !sparse;
+  }));
+}
+function encodeHeader(name, rowCount, schema, codes, hasNull = true, sep = ",", sparse = false, layout) {
   validateName(name);
   validateSchema(schema);
   if (sep === "	" && schema.fields.length < 2) throw new Error("Tab separator needs at least two fields");
   const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map((f) => f.name).join(sep)}`];
-  lines.push(typesLine(schema, sep));
+  lines.push(typesLine(schema, sep, layout?.json));
+  if (layout?.parents.length) lines.push(NESTED_PREFIX + layout.parents.join(sep));
   if (codes.size > 0) {
     const pairs = [];
     for (const field of schema.fields) {
@@ -276,6 +303,7 @@ function encodeHeader(name, rowCount, schema, codes, hasNull = true, sep = ",") 
     }
     lines.push("codes: " + pairs.join(" "));
   }
+  if (sparse) lines.push(MISSING_LEGEND);
   if (hasNull) lines.push(LEGEND);
   lines.push("");
   lines.push("");
@@ -288,9 +316,10 @@ function encodeRow(record, schema, codes) {
 function assignedCodes(codes) {
   return new Set([...codes.values()].flatMap((m) => [...m.values()]));
 }
-function renderRow(record, schema, codes, assigned, sep) {
+function renderRow(record, schema, codes, assigned, sep, sparse = false) {
   return schema.fields.map((f) => {
-    const v = Object.prototype.hasOwnProperty.call(record, f.name) ? record[f.name] : void 0;
+    const v = ownValue(record, f.name);
+    if (v === void 0 && sparse) return "";
     if (typeof v === "string") {
       const code = codes.get(f.name)?.get(v);
       if (code !== void 0) return code;
@@ -299,19 +328,21 @@ function renderRow(record, schema, codes, assigned, sep) {
     return encodeScalar(v, sep);
   }).join(sep);
 }
-function encodeBody(records, schema, codes, sep = ",") {
+function encodeBody(records, schema, codes, sep = ",", sparse = false) {
   const assigned = assignedCodes(codes);
-  return records.map((r) => renderRow(r, schema, codes, assigned, sep)).join("\n") + "\n";
+  return records.map((r) => renderRow(r, schema, codes, assigned, sep, sparse)).join("\n") + "\n";
 }
-function encodeTabular(name, records, schema, est, separator = ",", style = "field") {
+function encodeTabular(name, records, schema, est, separator = ",", style = "field", missing = "null", layout) {
+  validateOptions(separator, style, missing);
   validateName(name);
   validateRecords(records, schema);
   if (records.length === 0) return `## ${name}: 0 rows
 `;
-  const hasNull = hasNullCell(records, schema);
+  const sparse = missing === "keep" && hasMissingCell(records, schema);
+  const hasNull = hasNullCell(records, schema, sparse);
   const build = (sep) => {
     const codes = buildCodes(schema.fields.map((f) => f.name), records, est, sep, style);
-    return encodeHeader(name, records.length, schema, codes, hasNull, sep) + encodeBody(records, schema, codes, sep);
+    return encodeHeader(name, records.length, schema, codes, hasNull, sep, sparse, layout) + encodeBody(records, schema, codes, sep, sparse);
   };
   if (separator !== "auto") return build(separator);
   const comma = build(",");
@@ -327,6 +358,138 @@ function encodeDelta(delta) {
     return `~${k}=${encodeScalar(v)}`;
   });
   return pairs.length > 0 ? pairs.join(",") : "~";
+}
+
+// src/schema/infer.ts
+function inferSchema(name, sampleData) {
+  validateName(name);
+  validateRecords(sampleData);
+  if (sampleData.length === 0) return { name, fields: [] };
+  const fieldNames = [...new Set(sampleData.flatMap((r) => Object.keys(r)))];
+  const fields = fieldNames.map((fieldName) => {
+    const allValues = sampleData.map((r) => Object.prototype.hasOwnProperty.call(r, fieldName) ? r[fieldName] : void 0);
+    const nonNull = allValues.filter((v) => v !== null && v !== void 0);
+    let type;
+    if (nonNull.length && nonNull.every((v) => typeof v === "boolean")) {
+      type = "boolean";
+    } else if (nonNull.length && nonNull.every((v) => typeof v === "number")) {
+      type = "numeric";
+    } else {
+      type = "string";
+    }
+    const uniqueEncoded = [...new Set(allValues.map((v) => encodeScalar(v)))];
+    const domain = uniqueEncoded.length <= 8 ? uniqueEncoded : void 0;
+    return { name: fieldName, type, domain };
+  });
+  return { name, fields };
+}
+
+// src/encoder/flatten.ts
+var MIN_FILL = 0.5;
+var isObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+var isNested = (value) => !!value && typeof value === "object";
+var own = (row, key) => Object.prototype.hasOwnProperty.call(row, key) ? row[key] : void 0;
+var splits = (value) => isObject(value) && Object.keys(value).length > 0;
+function isValidField(name) {
+  try {
+    validateField(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function childKeys(rows, parent, topLevel) {
+  const objects = rows.map((row) => own(row, parent)).filter(splits);
+  if (!objects.length) return null;
+  if (topLevel.some((key) => key.startsWith(`${parent}.`))) return null;
+  const keys = [...new Set(objects.flatMap(Object.keys))];
+  const filled = objects.reduce((sum, object) => sum + Object.keys(object).length, 0);
+  if (filled < MIN_FILL * objects.length * keys.length) return null;
+  return keys.every((key) => isValidField(`${parent}.${key}`)) ? keys : null;
+}
+function flattenRecords(name, records) {
+  if (!Array.isArray(records) || !records.every(isObject) || !records.some((row) => Object.values(row).some(isNested))) {
+    return { rows: records, schema: inferSchema(name, records) };
+  }
+  const topLevel = [...new Set(records.flatMap(Object.keys))];
+  const children = /* @__PURE__ */ new Map();
+  const columns = [];
+  for (const key of topLevel) {
+    const keys = childKeys(records, key, topLevel);
+    if (!keys || records.some((row) => own(row, key) !== void 0 && !splits(own(row, key)))) columns.push(key);
+    if (!keys) continue;
+    children.set(key, keys);
+    columns.push(...keys.map((child) => `${key}.${child}`));
+  }
+  const split = records.map((row) => Object.entries(row).flatMap(([key, value]) => children.has(key) && splits(value) ? Object.entries(value).map(([child, item]) => [`${key}.${child}`, item]) : [[key, value]]));
+  const json = new Set(split.flatMap((entries) => entries.filter(([, value]) => isNested(value)).map(([column]) => column)));
+  const rows = split.map((entries) => Object.fromEntries(entries.map(([column, value]) => [column, json.has(column) && value !== null ? JSON.stringify(value) : value])));
+  const inferred = new Map(inferSchema(name, rows).fields.map((field) => [field.name, field]));
+  return {
+    rows,
+    schema: { name, fields: columns.map((column) => inferred.get(column)) },
+    layout: { parents: [...children.keys()], json }
+  };
+}
+function columnParents(fields, parents) {
+  if (new Set(parents).size !== parents.length) throw new Error("Duplicate nested field");
+  const matches = fields.map((field) => parents.filter((parent) => field.startsWith(`${parent}.`)));
+  if (matches.some((found) => found.length > 1)) throw new Error("Ambiguous nested fields");
+  const used = new Set(matches.flat());
+  for (const parent of parents) if (!used.has(parent)) throw new Error(`Nested field ${parent} has no columns`);
+  return matches.map((found) => found[0]);
+}
+function unflattenRow(cells) {
+  const top = /* @__PURE__ */ new Map();
+  const groups = /* @__PURE__ */ new Map();
+  for (const [field, value, parent] of cells) {
+    if (parent === void 0) {
+      if (top.has(field)) throw new Error(`Field ${field} has both its own value and nested values`);
+      top.set(field, value);
+      continue;
+    }
+    let group = groups.get(parent);
+    if (!group) {
+      if (top.has(parent)) throw new Error(`Field ${parent} has both its own value and nested values`);
+      groups.set(parent, group = []);
+      top.set(parent, group);
+    }
+    group.push([field.slice(parent.length + 1), value]);
+  }
+  return Object.fromEntries([...top].map(([key, value]) => [key, groups.has(key) ? Object.fromEntries(groups.get(key)) : value]));
+}
+
+// src/parseJson.ts
+function parseJson(text) {
+  const data = JSON.parse(text);
+  const tokens = /"(?:[^"\\]|\\[\s\S])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]/g;
+  const stack = [];
+  for (const match of text.matchAll(tokens)) {
+    const token = match[0];
+    const context = stack[stack.length - 1];
+    if (token === "{" || token === "[") {
+      stack.push({ keys: token === "{" ? /* @__PURE__ */ new Set() : null, expectingKey: token === "{" });
+    } else if (token === "}" || token === "]") {
+      stack.pop();
+    } else if (token === ",") {
+      if (context?.keys) context.expectingKey = true;
+    } else if (token === ":") {
+      if (context) context.expectingKey = false;
+    } else if (token.startsWith('"')) {
+      if (context?.keys && context.expectingKey) {
+        const key = JSON.parse(token);
+        if (context.keys.has(key)) throw new Error(`Duplicate JSON key at character ${match.index + 1}: ${JSON.stringify(key)}`);
+        context.keys.add(key);
+      }
+    } else {
+      try {
+        parseNumericLiteral(token);
+      } catch {
+        throw new Error(`Numeric value at character ${match.index + 1} cannot round-trip without precision loss. Quote exact IDs or decimals as strings.`);
+      }
+    }
+  }
+  return data;
 }
 
 // src/verify/decode.ts
@@ -371,14 +534,19 @@ function decodeTabular(encoded, schema) {
   }
   let i = 2;
   let types = schema?.fields.map((f) => f.type) ?? fields.map(() => "string");
+  let json = [];
   if (lines[i]?.startsWith("types: ")) {
-    const declared = lines[i++].slice(7).split(sep).map((t) => Object.prototype.hasOwnProperty.call(TYPE_FROM_WIRE, t) ? TYPE_FROM_WIRE[t] : void 0);
+    const wire = lines[i++].slice(7).split(sep);
+    const declared = wire.map((t) => t === JSON_WIRE ? "string" : Object.prototype.hasOwnProperty.call(TYPE_FROM_WIRE, t) ? TYPE_FROM_WIRE[t] : void 0);
     if (declared.length !== fields.length || declared.some((t) => t === void 0)) {
       throw new Error("Invalid type declaration");
     }
-    if (schema && declared.some((t, index) => t !== types[index])) throw new Error("Schema types do not match the block");
+    json = wire.map((t) => t === JSON_WIRE);
+    if (schema && declared.some((t, index) => json[index] || t !== types[index])) throw new Error("Schema types do not match the block");
     types = declared;
   }
+  let parents = null;
+  if (lines[i]?.startsWith(NESTED_PREFIX)) parents = columnParents(fields, lines[i++].slice(NESTED_PREFIX.length).split(sep));
   const codes = /* @__PURE__ */ new Map();
   if (lines[i]?.startsWith("codes: ")) {
     let src = lines[i++].slice(7);
@@ -390,6 +558,8 @@ function decodeTabular(encoded, schema) {
       src = src.slice(pair[0].length);
     }
   }
+  const sparse = lines[i] === MISSING_LEGEND;
+  if (sparse) i++;
   const legend = lines[i];
   const legacyBool = legend === LEGACY_LEGEND;
   if (legend === LEGEND || legacyBool) {
@@ -404,15 +574,16 @@ function decodeTabular(encoded, schema) {
   for (const line of lines.slice(i)) {
     const parts = splitCsvRow(line, sep);
     if (parts.length !== fields.length) throw new Error(`Row ${out.length}: field count mismatch`);
-    const entries = fields.map((field, index) => {
+    const entries = fields.flatMap((field, index) => {
       const part = parts[index];
+      if (sparse && part === "") return [];
       if (!part.startsWith('"') && codes.has(part)) {
         if (types[index] !== "string") throw new Error(`Dictionary code in non-string field ${field}`);
-        return [field, codes.get(part)];
+        return [[index, codes.get(part)]];
       }
-      return [field, decodeScalar(part, types[index], legacyBool)];
-    });
-    out.push(Object.fromEntries(entries));
+      return [[index, decodeScalar(part, types[index], legacyBool)]];
+    }).map(([index, value]) => [fields[index], json[index] && value !== null ? parseJson(value) : value, parents?.[index]]);
+    out.push(parents ? unflattenRow(entries) : Object.fromEntries(entries));
   }
   if (out.length !== count) throw new Error(`Row count mismatch: expected ${count}, got ${out.length}`);
   return out;
@@ -439,60 +610,69 @@ function decodeDelta(encoded, schema) {
   return Object.fromEntries(entries);
 }
 
-// src/schema/infer.ts
-function inferSchema(name, sampleData) {
-  validateName(name);
-  validateRecords(sampleData);
-  if (sampleData.length === 0) return { name, fields: [] };
-  const fieldNames = [...new Set(sampleData.flatMap((r) => Object.keys(r)))];
-  const fields = fieldNames.map((fieldName) => {
-    const allValues = sampleData.map((r) => Object.prototype.hasOwnProperty.call(r, fieldName) ? r[fieldName] : void 0);
-    const nonNull = allValues.filter((v) => v !== null && v !== void 0);
-    let type;
-    if (nonNull.length && nonNull.every((v) => typeof v === "boolean")) {
-      type = "boolean";
-    } else if (nonNull.length && nonNull.every((v) => typeof v === "number")) {
-      type = "numeric";
-    } else {
-      type = "string";
-    }
-    const uniqueEncoded = [...new Set(allValues.map((v) => encodeScalar(v)))];
-    const domain = uniqueEncoded.length <= 8 ? uniqueEncoded : void 0;
-    return { name: fieldName, type, domain };
-  });
-  return { name, fields };
-}
-
-// src/api.ts
-function encode(records, options = {}) {
-  const name = options.name ?? "data";
-  const schema = options.schema ?? inferSchema(name, records);
-  return encodeTabular(name, records, schema, options.est, options.separator, options.codes);
-}
-function decode(encoded, schema) {
-  return decodeTabular(encoded, schema);
-}
-
-// src/analyze.ts
-function validateJson(value, ancestors = /* @__PURE__ */ new Set()) {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0)) return;
+// src/json.ts
+var DATE_NOTE = "Date values were written as ISO strings, as JSON.stringify does";
+function toJsonData(value, notes, ancestors = /* @__PURE__ */ new Set()) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0)) return value;
   if (typeof value !== "object" || !value) throw new Error("Analysis requires JSON-compatible data");
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new Error("Analysis requires valid dates");
+    notes.add(DATE_NOTE);
+    return value.toISOString();
+  }
   if (ancestors.has(value)) throw new Error("Analysis requires acyclic JSON data");
   if (!Array.isArray(value) && ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
     throw new Error("Analysis requires plain JSON objects");
   }
   if (Object.getOwnPropertySymbols(value).length) throw new Error("Symbol keys are not JSON-compatible");
   ancestors.add(value);
+  let result;
   if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i++) validateJson(value[i], ancestors);
+    result = Array.from(value, (item) => toJsonData(item, notes, ancestors));
   } else {
-    for (const entry of Object.values(value)) validateJson(entry, ancestors);
+    const entries = [];
+    for (const [key, entry] of Object.entries(value)) {
+      if (entry === void 0) notes.add("Fields set to undefined were omitted, as JSON.stringify does");
+      else entries.push([key, toJsonData(entry, notes, ancestors)]);
+    }
+    result = Object.fromEntries(entries);
   }
   ancestors.delete(value);
+  return result;
 }
-function analyze(data, options = {}) {
-  validateJson(data);
+function sameJson(a, b) {
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return Object.is(a, b);
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameJson(a[key], b[key]));
+}
+
+// src/api.ts
+function encode(records, options = {}) {
+  const name = options.name ?? "data";
+  validateOptions(options.separator, options.codes, options.missing, options.nested);
+  if (options.nested === "flatten") {
+    if (options.schema) throw new Error('nested: "flatten" infers its own schema; remove the schema option');
+    if (options.missing === "null") throw new Error('nested: "flatten" keeps missing fields missing; remove missing: "null"');
+    const notes = /* @__PURE__ */ new Set();
+    const data = toJsonData(records, notes);
+    if (notes.has(DATE_NOTE)) throw new Error("Dates are unsupported; convert them to strings first");
+    const flat = flattenRecords(name, data);
+    return encodeTabular(name, flat.rows, flat.schema, options.est, options.separator, options.codes, "keep", flat.layout);
+  }
+  const schema = options.schema ?? inferSchema(name, records);
+  return encodeTabular(name, records, schema, options.est, options.separator, options.codes, options.missing);
+}
+function decode(encoded, schema) {
+  return decodeTabular(encoded, schema);
+}
+
+// src/analyze.ts
+function analyze(input, options = {}) {
+  validateOptions(options.separator, options.codes);
+  const notes = /* @__PURE__ */ new Set();
+  const data = toJsonData(input, notes);
   const json = JSON.stringify(data);
   const counter = options.est ?? estTokens;
   const counts = /* @__PURE__ */ new Map();
@@ -505,44 +685,45 @@ function analyze(data, options = {}) {
     return result;
   };
   const inputTokens = count(json);
-  const warnings = [];
+  const warnings = [...notes];
   let supported = false;
   let roundTrip = false;
   let encoded = null;
-  let schema;
+  let flat;
   try {
-    if (!Array.isArray(data)) throw new Error("Vigesimal requires an array of flat records");
-    const rows = data;
-    validateName(options.name ?? "data");
-    schema = options.schema ?? inferSchema(options.name ?? "data", rows);
+    if (!Array.isArray(data)) throw new Error("Vigesimal requires an array of records");
+    const name = options.name ?? "data";
+    validateName(name);
+    const records = data;
+    flat = options.schema ? { rows: records, schema: options.schema } : flattenRecords(name, records);
+    const { rows, schema } = flat;
     validateRecords(rows, schema);
-    const fields = schema.fields;
-    if (rows.some((row) => fields.some((f) => !Object.prototype.hasOwnProperty.call(row, f.name)))) {
-      throw new Error("Sparse records normalize missing fields to null; keeping JSON preserves their shape");
-    }
+    const width = schema.fields.length;
+    const emptyCells = rows.reduce((sum, row) => sum + width - Object.keys(row).length, 0);
+    if (emptyCells > json.length) throw new Error("Records share too few fields for a table; keeping JSON");
     supported = true;
   } catch (error) {
     warnings.push(error.message);
   }
   if (supported) {
-    const rows = data;
+    const { rows, schema, layout } = flat;
     const name = options.name ?? "data";
-    const seps = options.separator && options.separator !== "auto" ? [options.separator] : schema.fields.length > 1 ? [",", "	"] : [","];
-    const hasNull = hasNullCell(rows, schema);
+    const seps = schema.fields.length < 2 ? [","] : options.separator && options.separator !== "auto" ? [options.separator] : [",", "	"];
+    const sparse = hasMissingCell(rows, schema);
+    const hasNull = hasNullCell(rows, schema, sparse);
     let best = null;
     for (const sep of seps) {
-      const coded = encode(rows, { ...options, schema, est: count, separator: sep });
+      const coded = encodeTabular(name, rows, schema, count, sep, options.codes, "keep", layout);
       const candidates = [coded];
       if (rows.length && coded.includes("\ncodes: ")) {
-        candidates.unshift(encodeHeader(name, rows.length, schema, /* @__PURE__ */ new Map(), hasNull, sep) + encodeBody(rows, schema, /* @__PURE__ */ new Map(), sep));
+        candidates.unshift(encodeHeader(name, rows.length, schema, /* @__PURE__ */ new Map(), hasNull, sep, sparse, layout) + encodeBody(rows, schema, /* @__PURE__ */ new Map(), sep, sparse));
       }
       for (const candidate of candidates) {
         if (best === null || count(candidate) < count(best)) best = candidate;
       }
     }
     encoded = best;
-    const decoded = decode(encoded);
-    roundTrip = decoded.length === rows.length && decoded.every((row, index) => Object.keys(row).length === Object.keys(rows[index]).length && Object.keys(row).every((key) => Object.is(row[key], rows[index][key])));
+    roundTrip = sameJson(decode(encoded), data);
     if (!roundTrip) warnings.push("Round-trip verification failed; keeping JSON");
   }
   const vigesimalTokens = encoded === null ? null : count(encoded);
@@ -564,39 +745,6 @@ function analyze(data, options = {}) {
     estimated: !options.est,
     warnings
   };
-}
-
-// src/parseJson.ts
-function parseJson(text) {
-  const data = JSON.parse(text);
-  const tokens = /"(?:[^"\\]|\\[\s\S])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]/g;
-  const stack = [];
-  for (const match of text.matchAll(tokens)) {
-    const token = match[0];
-    const context = stack[stack.length - 1];
-    if (token === "{" || token === "[") {
-      stack.push({ keys: token === "{" ? /* @__PURE__ */ new Set() : null, expectingKey: token === "{" });
-    } else if (token === "}" || token === "]") {
-      stack.pop();
-    } else if (token === ",") {
-      if (context?.keys) context.expectingKey = true;
-    } else if (token === ":") {
-      if (context) context.expectingKey = false;
-    } else if (token.startsWith('"')) {
-      if (context?.keys && context.expectingKey) {
-        const key = JSON.parse(token);
-        if (context.keys.has(key)) throw new Error(`Duplicate JSON key at character ${match.index + 1}: ${JSON.stringify(key)}`);
-        context.keys.add(key);
-      }
-    } else {
-      try {
-        parseNumericLiteral(token);
-      } catch {
-        throw new Error(`Numeric value at character ${match.index + 1} cannot round-trip without precision loss. Quote exact IDs or decimals as strings.`);
-      }
-    }
-  }
-  return data;
 }
 
 // src/verify/VigesimalVerifier.ts
@@ -624,6 +772,8 @@ var VigesimalVerifier = class {
         const wantNorm = want === void 0 ? null : want;
         if (!Object.is(wantNorm, got)) {
           errors.push(`row ${i} field ${f.name}: expected ${String(wantNorm)}, got ${String(got)}`);
+        } else if (wantNorm === null && original[i][f.name] === null && !Object.prototype.hasOwnProperty.call(decoded[i], f.name)) {
+          errors.push(`row ${i} field ${f.name}: expected null, got a missing field`);
         }
       }
     }
@@ -788,7 +938,7 @@ function applyDelta(state, delta) {
   const next = { ...state };
   for (const [field, value] of Object.entries(delta)) {
     if (value === void 0) delete next[field];
-    else next[field] = value;
+    else Object.defineProperty(next, field, { value, enumerable: true, configurable: true, writable: true });
   }
   return next;
 }
@@ -836,6 +986,8 @@ export {
   DeltaTracker,
   LEGACY_LEGEND,
   LEGEND,
+  MISSING_LEGEND,
+  NESTED_PREFIX,
   Panel,
   SchemaRegistry,
   VigesimalVerifier,

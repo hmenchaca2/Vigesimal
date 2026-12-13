@@ -4,6 +4,22 @@ export function validateName(name: string): void {
   if (!name || /["\r\n\x00-\x1f]/.test(name)) throw new Error('Dataset name must be nonempty, single-line, and contain no quotes')
 }
 
+/** Reject untyped callers' typos, which would otherwise write unreadable blocks. */
+export function validateOptions(separator?: string, codes?: string, missing?: string, nested?: string): void {
+  if (separator !== undefined && ![',', '\t', 'auto'].includes(separator)) {
+    throw new Error(`Unknown separator: ${JSON.stringify(separator)}. Use ",", "\\t" or "auto"`)
+  }
+  if (codes !== undefined && !['field', 'short'].includes(codes)) {
+    throw new Error(`Unknown codes style: ${JSON.stringify(codes)}. Use "field" or "short"`)
+  }
+  if (missing !== undefined && !['null', 'keep'].includes(missing)) {
+    throw new Error(`Unknown missing option: ${JSON.stringify(missing)}. Use "null" or "keep"`)
+  }
+  if (nested !== undefined && !['reject', 'flatten'].includes(nested)) {
+    throw new Error(`Unknown nested option: ${JSON.stringify(nested)}. Use "reject" or "flatten"`)
+  }
+}
+
 export function validateField(name: string): void {
   if (!name || /[",=~\r\n\x00-\x1f]/.test(name)) throw new Error(`Unsupported field name: ${JSON.stringify(name)}`)
 }
