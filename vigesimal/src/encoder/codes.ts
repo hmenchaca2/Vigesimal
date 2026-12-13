@@ -1,4 +1,4 @@
-import { quoteCsv } from './scalars'
+import { encodeScalar, quoteCsv } from './scalars'
 
 export type TokenEstimator = (s: string) => number
 
@@ -43,15 +43,18 @@ export function fieldLetters(fields: string[]): Map<string, string> {
 }
 
 // Per-field value->code maps. A value is coded only when it pays for itself:
-//   occurrences * (est(value) - est(code)) > est(declaration)
-// Costs use the fixed placeholder "X1" — the real letter is assigned after
-// payoff decisions, so per-letter tokenization differences are ignored.
+//   occurrences * (est(",value") - est(",X1")) > est(declaration)
+// Cells are costed with their leading comma because BPE pre-tokenizers merge
+// punctuation into a following letter run: ",Engineering" can be one token
+// while ",D1" is two, so coding short words in isolation looks like a saving
+// but expands the block. Costs use the fixed placeholder "X1" — the real
+// letter is assigned after payoff decisions.
 export function buildCodes(
   fields: string[],
   records: Record<string, unknown>[],
   est: TokenEstimator = estTokens
 ): Map<string, Map<string, string>> {
-  const codeCost = est('X1')
+  const codeCost = est(',X1')
   const qualifying = new Map<string, [string, number][]>()
 
   for (const field of fields) {
@@ -61,13 +64,16 @@ export function buildCodes(
       if (typeof v === 'string') counts.set(v, (counts.get(v) ?? 0) + 1)
     }
     const payers: [string, number][] = []
+    const gain = new Map<string, number>()
     for (const [value, occ] of counts) {
-      if (occ * (est(value) - codeCost) > est(` X1=${codesValue(value)}`)) {
+      const g = occ * (est(`,${encodeScalar(value)}`) - codeCost) - est(` X1=${codesValue(value)}`)
+      if (g > 0) {
         payers.push([value, occ])
+        gain.set(value, g)
       }
     }
     if (payers.length > 0) {
-      payers.sort((a, b) => b[1] * (est(b[0]) - codeCost) - a[1] * (est(a[0]) - codeCost))
+      payers.sort((a, b) => gain.get(b[0])! - gain.get(a[0])!)
       qualifying.set(field, payers.slice(0, 19))
     }
   }

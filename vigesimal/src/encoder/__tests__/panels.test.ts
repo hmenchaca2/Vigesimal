@@ -49,8 +49,8 @@ describe('encodeHeader', () => {
 describe('encodeRow', () => {
   it('substitutes codes and renders scalars', () => {
     const codes = buildCodes(['id', 'department', 'active'], records)
-    expect(encodeRow(records[0], schema, codes)).toBe('1,D1,1')
-    expect(encodeRow(records[1], schema, codes)).toBe('2,D1,0')
+    expect(encodeRow(records[0], schema, codes)).toBe('1,D1,true')
+    expect(encodeRow(records[1], schema, codes)).toBe('2,D1,false')
   })
 
   it('renders absent fields as _', () => {
@@ -70,7 +70,7 @@ describe('encodeTabular', () => {
     const out = encodeTabular('employees', records, schema)
     const lines = out.split('\n')
     expect(lines[0]).toBe('## employees: 3 rows')
-    expect(lines[lines.length - 2]).toBe('3,D1,1')
+    expect(lines[lines.length - 2]).toBe('3,D1,true')
     expect(lines[lines.length - 1]).toBe('')
   })
 

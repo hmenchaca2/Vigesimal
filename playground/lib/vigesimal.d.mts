@@ -138,10 +138,12 @@ declare function buildCodex(schema: VigesimalSchema): string;
 
 declare function quoteCsv(s: string): string;
 declare function encodeScalar(v: unknown): string;
-declare function decodeScalar(s: string, type: FieldType): unknown;
+declare function decodeScalar(s: string, type: FieldType, legacyBool?: boolean): unknown;
 declare function splitCsvRow(line: string): string[];
 
-declare const LEGEND = "bool: 1=yes 0=no  null: _";
+declare const LEGEND = "null: _";
+/** Legend of pre-2.0 blocks, whose boolean cells are spelled 1/0. */
+declare const LEGACY_LEGEND = "bool: 1=yes 0=no  null: _";
 type CodeTable = Map<string, Map<string, string>>;
 declare function encodeHeader(name: string, rowCount: number, schema: VigesimalSchema, codes: CodeTable): string;
 declare function encodeRow(record: Record<string, unknown>, schema: VigesimalSchema, codes: CodeTable): string;
@@ -161,4 +163,4 @@ declare function selectPanels(input: PanelSelectInput): Panel[];
 
 declare function computeResetThreshold(totalDeltaFields: number, turnsObserved: number): number;
 
-export { AdaptiveCompressor, type Analysis, type AnalyzeOptions, type CodeTable, type CompressResult, type CompressStats, type CompressorSession, type DeltaMap, type DeltaResult, DeltaTracker, type DeltaTrackerConfig, type EncodeOptions, type FieldDef, type FieldType, LEGEND, Panel, type ResetEvent, type ResetRule, SchemaRegistry, type TokenEstimator, type VerifyResult, type VigesimalSchema, VigesimalVerifier, analyze, applyDelta, buildCodes, buildCodex, computeResetThreshold, decode, decodeDelta, decodeScalar, decodeTabular, encode, encodeDelta, encodeHeader, encodeRow, encodeScalar, encodeTabular, estTokens, fieldLetters, inferSchema, parseJson, quoteCsv, selectPanels, splitCsvRow };
+export { AdaptiveCompressor, type Analysis, type AnalyzeOptions, type CodeTable, type CompressResult, type CompressStats, type CompressorSession, type DeltaMap, type DeltaResult, DeltaTracker, type DeltaTrackerConfig, type EncodeOptions, type FieldDef, type FieldType, LEGACY_LEGEND, LEGEND, Panel, type ResetEvent, type ResetRule, SchemaRegistry, type TokenEstimator, type VerifyResult, type VigesimalSchema, VigesimalVerifier, analyze, applyDelta, buildCodes, buildCodex, computeResetThreshold, decode, decodeDelta, decodeScalar, decodeTabular, encode, encodeDelta, encodeHeader, encodeRow, encodeScalar, encodeTabular, estTokens, fieldLetters, inferSchema, parseJson, quoteCsv, selectPanels, splitCsvRow };

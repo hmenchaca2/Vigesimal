@@ -31,6 +31,13 @@ describe('buildCodes', () => {
     expect(buildCodes(['department'], rep('HR', 50)).size).toBe(0)
   })
 
+  it('costs cells with their leading comma (BPE merges ",word")', () => {
+    // A counter that mimics o200k: ",Word" is one token, ",X1" is two.
+    const est = (s: string) => s.match(/[^\w\s]?[A-Za-z]+|\d{1,3}|[^\w\s]+|\s+/g)?.length ?? 0
+    expect(est('Engineering')).toBe(1)
+    expect(buildCodes(['department'], rep('Engineering', 50), est).size).toBe(0)
+  })
+
   it('never codes rare values', () => {
     const records = [...rep('Engineering', 2), ...rep('A', 8)]
     expect(buildCodes(['department'], records).size).toBe(0)

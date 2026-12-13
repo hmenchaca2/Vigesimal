@@ -79,3 +79,32 @@ describe('strict rejection', () => {
     expect(new VigesimalVerifier().verify(block, [{ x: '1' }], inferSchema('t', [{ x: 1 }])).valid).toBe(false)
   })
 })
+
+describe('boolean wire form', () => {
+  it('spells booleans as words and round-trips', () => {
+    const rows = [{ id: 1, ok: true, label: 'true' }, { id: 2, ok: false, label: 'false' }]
+    const block = encode(rows)
+    expect(block).toContain('\n1,true,true\n2,false,false\n')
+    expect(block).not.toContain('bool:')
+    expect(decode(block)).toEqual(rows)
+  })
+
+  it('still decodes pre-2.0 blocks that spell booleans 1/0', () => {
+    const legacy = '## t: 2 rows\nfields: id,ok\ntypes: numeric,boolean\nbool: 1=yes 0=no  null: _\n\n1,1\n2,0\n'
+    expect(decode(legacy)).toEqual([{ id: 1, ok: true }, { id: 2, ok: false }])
+    expect(() => decode(legacy.replace('1,1', '1,true'))).toThrow()
+  })
+
+  it('rejects 1/0 booleans in new blocks', () => {
+    expect(() => decode('## t: 1 rows\nfields: ok\ntypes: boolean\nnull: _\n\n1\n')).toThrow()
+  })
+})
+
+describe('boolean deltas', () => {
+  it('emits word booleans and accepts legacy 1/0 deltas', () => {
+    const schema = inferSchema('s', [{ ok: true }])
+    expect(encodeDelta({ ok: false })).toBe('~ok=false')
+    expect(decodeDelta('~ok=false', schema)).toEqual({ ok: false })
+    expect(decodeDelta('~ok=1', schema)).toEqual({ ok: true })
+  })
+})

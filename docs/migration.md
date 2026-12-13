@@ -21,6 +21,10 @@ release, not silently replace 1.0.0. The working tree is not a published release
    special-cased `_` as "deleted" must switch to the empty-value form, or
    use the new `applyDelta(state, decodedDelta)` helper, which does this
    correctly.
+10. Booleans are spelled `true`/`false` and the legend line is now `null: _`.
+   This decoder still reads blocks with the old `bool: 1=yes 0=no  null: _`
+   legend and `1`/`0` booleans; older decoders cannot read new blocks. Any
+   prompt or parser that assumed `1`/`0` booleans must be updated.
 
 Run saved fixtures through both producers and consumers before rollout. Re-run
 model-quality tests: the old benchmark does not validate the new payloads.

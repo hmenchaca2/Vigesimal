@@ -5,11 +5,13 @@ export function quoteCsv(s: string): string {
   return '"' + s.replace(/"/g, '""') + '"'
 }
 
-// vigesimal scalars: true->1 false->0 null/undefined->_ ; strings CSV-quoted when
-// they contain a comma, quote, or newline.
+// vigesimal scalars: true/false spelled out, null/undefined->_ ; strings
+// CSV-quoted when they contain a comma, quote, or newline. Booleans are words,
+// not 1/0: BPE pre-tokenizers (o200k, cl100k) merge a leading comma into a
+// following letter run (",true" = 1 token) but not into digits (",1" = 2).
 export function encodeScalar(v: unknown): string {
-  if (v === true) return '1'
-  if (v === false) return '0'
+  if (v === true) return 'true'
+  if (v === false) return 'false'
   if (v === null || v === undefined) return '_'
   if (typeof v !== 'string' && (typeof v !== 'number' || !Number.isFinite(v) || Object.is(v, -0))) {
     throw new Error('Unsupported scalar value')
@@ -19,16 +21,18 @@ export function encodeScalar(v: unknown): string {
   return s
 }
 
-// Decode is schema-aware: '1'/'0' are booleans only when the field says so.
-export function decodeScalar(s: string, type: FieldType): unknown {
+// Decode is schema-aware: words are booleans only when the field says so.
+// legacyBool accepts the pre-2.0 1/0 spelling (blocks with LEGACY_LEGEND).
+export function decodeScalar(s: string, type: FieldType, legacyBool = false): unknown {
   if (s === '_') return null
   let raw = s
   if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) {
     raw = raw.slice(1, -1).replace(/""/g, '"')
   }
   if (type === 'boolean') {
-    if (raw !== '1' && raw !== '0') throw new Error(`Invalid boolean: ${raw}`)
-    return raw === '1'
+    const [yes, no] = legacyBool ? ['1', '0'] : ['true', 'false']
+    if (raw !== yes && raw !== no) throw new Error(`Invalid boolean: ${raw}`)
+    return raw === yes
   }
   if (type === 'numeric') {
     return parseNumericLiteral(raw)

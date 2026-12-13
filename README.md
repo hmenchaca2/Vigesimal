@@ -69,9 +69,9 @@ The output declares fields and types once:
 ## employees: 1 rows
 fields: id,department,active
 types: string,string,boolean
-bool: 1=yes 0=no  null: _
+null: _
 
-00123,Engineering,1
+00123,Engineering,true
 ```
 
 Repeated strings can earn dictionary codes. Literal underscores, empty strings,

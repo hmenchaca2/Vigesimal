@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { encodeScalar, decodeScalar, quoteCsv, splitCsvRow } from '../scalars'
 
 describe('encodeScalar', () => {
-  it('encodes true as 1', () => expect(encodeScalar(true)).toBe('1'))
-  it('encodes false as 0', () => expect(encodeScalar(false)).toBe('0'))
+  it('encodes true as the word true', () => expect(encodeScalar(true)).toBe('true'))
+  it('encodes false as the word false', () => expect(encodeScalar(false)).toBe('false'))
   it('encodes null as _', () => expect(encodeScalar(null)).toBe('_'))
   it('encodes undefined as _', () => expect(encodeScalar(undefined)).toBe('_'))
   it('encodes numbers literally', () => expect(encodeScalar(42)).toBe('42'))
@@ -18,8 +18,18 @@ describe('encodeScalar', () => {
 
 describe('decodeScalar', () => {
   it('decodes _ as null', () => expect(decodeScalar('_', 'string')).toBeNull())
-  it('decodes 1 as true for boolean fields', () => expect(decodeScalar('1', 'boolean')).toBe(true))
-  it('decodes 0 as false for boolean fields', () => expect(decodeScalar('0', 'boolean')).toBe(false))
+  it('decodes true/false for boolean fields', () => {
+    expect(decodeScalar('true', 'boolean')).toBe(true)
+    expect(decodeScalar('false', 'boolean')).toBe(false)
+  })
+  it('rejects 1/0 booleans unless legacy', () => {
+    expect(() => decodeScalar('1', 'boolean')).toThrow()
+    expect(decodeScalar('1', 'boolean', true)).toBe(true)
+    expect(decodeScalar('0', 'boolean', true)).toBe(false)
+    expect(() => decodeScalar('true', 'boolean', true)).toThrow()
+  })
+  it('keeps the word true as text in string fields', () =>
+    expect(decodeScalar('true', 'string')).toBe('true'))
   it('decodes numerics as numbers', () => expect(decodeScalar('42', 'numeric')).toBe(42))
   it('decodes 0 as number 0 for numeric fields', () => expect(decodeScalar('0', 'numeric')).toBe(0))
   it('decodes strings as-is', () => expect(decodeScalar('hello', 'string')).toBe('hello'))

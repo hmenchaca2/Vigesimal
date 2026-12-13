@@ -1,7 +1,7 @@
 import type { FieldType, VigesimalSchema } from '../types'
 import { decodeScalar, splitCsvRow } from '../encoder/scalars'
 import { validateField, validateSchema } from '../schema/validate'
-import { LEGEND } from '../encoder/panels'
+import { LEGEND, LEGACY_LEGEND } from '../encoder/panels'
 
 // Quoted values may span physical lines, including dictionary declarations.
 function logicalLines(encoded: string): string[] {
@@ -64,7 +64,9 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
       src = src.slice(pair[0].length)
     }
   }
-  if (lines[i++] !== LEGEND) throw new Error('Malformed vigesimal block: missing legend line')
+  const legend = lines[i++]
+  if (legend !== LEGEND && legend !== LEGACY_LEGEND) throw new Error('Malformed vigesimal block: missing legend line')
+  const legacyBool = legend === LEGACY_LEGEND
   // Legacy blocks can omit the separator; canonical blocks contain one.
   if (lines[i] === '') i++
   const out: Record<string, unknown>[] = []
@@ -77,7 +79,7 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
         if (types[index] !== 'string') throw new Error(`Dictionary code in non-string field ${field}`)
         return [field, codes.get(part)]
       }
-      return [field, decodeScalar(part, types[index])]
+      return [field, decodeScalar(part, types[index], legacyBool)]
     })
     out.push(Object.fromEntries(entries))
   }
@@ -101,7 +103,10 @@ export function decodeDelta(encoded: string, schema: VigesimalSchema): Record<st
     seen.add(field)
     const value = part.slice(eq + 1)
     // Empty value after '=' marks deletion (distinct from '_', which is null).
-    entries.push([field, value === '' ? undefined : decodeScalar(value, types.get(field)!)])
+    // Deltas carry no legend, so accept either boolean spelling (typed by schema).
+    const type = types.get(field)!
+    const legacy = type === 'boolean' && (value === '1' || value === '0')
+    entries.push([field, value === '' ? undefined : decodeScalar(value, type, legacy)])
   }
   return Object.fromEntries(entries)
 }

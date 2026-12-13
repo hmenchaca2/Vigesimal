@@ -3,7 +3,9 @@ import { encodeScalar, quoteCsv } from './scalars'
 import { buildCodes, codesValue, type TokenEstimator } from './codes'
 import { validateField, validateName, validateRecords, validateSchema } from '../schema/validate'
 
-export const LEGEND = 'bool: 1=yes 0=no  null: _'
+export const LEGEND = 'null: _'
+/** Legend of pre-2.0 blocks, whose boolean cells are spelled 1/0. */
+export const LEGACY_LEGEND = 'bool: 1=yes 0=no  null: _'
 
 export type CodeTable = Map<string, Map<string, string>>
 

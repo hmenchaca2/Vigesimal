@@ -22,8 +22,8 @@ function quoteCsv(s) {
   return '"' + s.replace(/"/g, '""') + '"';
 }
 function encodeScalar(v) {
-  if (v === true) return "1";
-  if (v === false) return "0";
+  if (v === true) return "true";
+  if (v === false) return "false";
   if (v === null || v === void 0) return "_";
   if (typeof v !== "string" && (typeof v !== "number" || !Number.isFinite(v) || Object.is(v, -0))) {
     throw new Error("Unsupported scalar value");
@@ -32,15 +32,16 @@ function encodeScalar(v) {
   if (s === "" || s === "_" || /[,"\r\n]/.test(s)) return quoteCsv(s);
   return s;
 }
-function decodeScalar(s, type) {
+function decodeScalar(s, type, legacyBool = false) {
   if (s === "_") return null;
   let raw = s;
   if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) {
     raw = raw.slice(1, -1).replace(/""/g, '"');
   }
   if (type === "boolean") {
-    if (raw !== "1" && raw !== "0") throw new Error(`Invalid boolean: ${raw}`);
-    return raw === "1";
+    const [yes, no] = legacyBool ? ["1", "0"] : ["true", "false"];
+    if (raw !== yes && raw !== no) throw new Error(`Invalid boolean: ${raw}`);
+    return raw === yes;
   }
   if (type === "numeric") {
     return parseNumericLiteral(raw);
@@ -120,7 +121,7 @@ function fieldLetters(fields) {
   return letters;
 }
 function buildCodes(fields, records, est = estTokens) {
-  const codeCost = est("X1");
+  const codeCost = est(",X1");
   const qualifying = /* @__PURE__ */ new Map();
   for (const field of fields) {
     const counts = /* @__PURE__ */ new Map();
@@ -129,13 +130,16 @@ function buildCodes(fields, records, est = estTokens) {
       if (typeof v === "string") counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     const payers = [];
+    const gain = /* @__PURE__ */ new Map();
     for (const [value, occ] of counts) {
-      if (occ * (est(value) - codeCost) > est(` X1=${codesValue(value)}`)) {
+      const g = occ * (est(`,${encodeScalar(value)}`) - codeCost) - est(` X1=${codesValue(value)}`);
+      if (g > 0) {
         payers.push([value, occ]);
+        gain.set(value, g);
       }
     }
     if (payers.length > 0) {
-      payers.sort((a, b) => b[1] * (est(b[0]) - codeCost) - a[1] * (est(a[0]) - codeCost));
+      payers.sort((a, b) => gain.get(b[0]) - gain.get(a[0]));
       qualifying.set(field, payers.slice(0, 19));
     }
   }
@@ -200,7 +204,8 @@ function validateRecords(records, schema) {
 }
 
 // src/encoder/panels.ts
-var LEGEND = "bool: 1=yes 0=no  null: _";
+var LEGEND = "null: _";
+var LEGACY_LEGEND = "bool: 1=yes 0=no  null: _";
 function encodeHeader(name, rowCount, schema, codes) {
   validateName(name);
   validateSchema(schema);
@@ -313,7 +318,9 @@ function decodeTabular(encoded, schema) {
       src = src.slice(pair[0].length);
     }
   }
-  if (lines[i++] !== LEGEND) throw new Error("Malformed vigesimal block: missing legend line");
+  const legend = lines[i++];
+  if (legend !== LEGEND && legend !== LEGACY_LEGEND) throw new Error("Malformed vigesimal block: missing legend line");
+  const legacyBool = legend === LEGACY_LEGEND;
   if (lines[i] === "") i++;
   const out = [];
   for (const line of lines.slice(i)) {
@@ -325,7 +332,7 @@ function decodeTabular(encoded, schema) {
         if (types[index] !== "string") throw new Error(`Dictionary code in non-string field ${field}`);
         return [field, codes.get(part)];
       }
-      return [field, decodeScalar(part, types[index])];
+      return [field, decodeScalar(part, types[index], legacyBool)];
     });
     out.push(Object.fromEntries(entries));
   }
@@ -347,7 +354,9 @@ function decodeDelta(encoded, schema) {
     if (!types.has(field) || seen.has(field)) throw new Error(`Unknown or duplicate delta field: ${field}`);
     seen.add(field);
     const value = part.slice(eq + 1);
-    entries.push([field, value === "" ? void 0 : decodeScalar(value, types.get(field))]);
+    const type = types.get(field);
+    const legacy = type === "boolean" && (value === "1" || value === "0");
+    entries.push([field, value === "" ? void 0 : decodeScalar(value, type, legacy)]);
   }
   return Object.fromEntries(entries);
 }
@@ -738,6 +747,7 @@ var SchemaRegistry = class {
 export {
   AdaptiveCompressor,
   DeltaTracker,
+  LEGACY_LEGEND,
   LEGEND,
   Panel,
   SchemaRegistry,

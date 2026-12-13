@@ -19,7 +19,8 @@ describe('buildCodex', () => {
 
   it('includes the symbol legend line', () => {
     const codex = buildCodex(schema)
-    expect(codex).toContain('bool: 1=yes 0=no  null: _')
+    expect(codex).toContain('null: _')
+    expect(codex).not.toContain('bool:')
   })
 
   it('includes domain declarations for fields with closed domains', () => {
