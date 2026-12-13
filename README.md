@@ -1,14 +1,27 @@
 # Vigesimal
 
 **Compact structured data for LLM context.** Shared field headers and dictionary
-codes reduce repetition in flat database/API records. Measure your own payload;
+codes reduce repetition in database and API records. Measure your own payload;
 keep compact JSON whenever Vigesimal is unsupported or not smaller.
 
-> This checkout contains an unreleased breaking update. New blocks include a
-> `types:` header. Read [migration notes](docs/migration.md) before upgrading.
-> Published npm behavior may differ. No new model-accuracy claim is made.
+> `main` is the **2.0 preview**, a breaking update (`vigesimal@next` on npm).
+> `npm install vigesimal` still installs 1.x, which has known data-loss cases
+> that 2.0 fixes. Read the [migration notes](docs/migration.md) before upgrading.
+> No model has been evaluated on the 2.0 format yet.
 
-## Try it locally
+## Install
+
+```bash
+npm install vigesimal@next
+```
+
+Or analyze a JSON file without installing anything in your project:
+
+```bash
+npx vigesimal@next analyze results.json
+```
+
+## Try it from source
 
 ```bash
 cd vigesimal
@@ -21,9 +34,7 @@ The CLI runs locally without telemetry or API calls. Omit `--tokenizer` for
 clearly labeled character-based estimates; use `--json` for the complete report
 and selected payload. Pass `-` as the filename to read standard input.
 
-After a release containing the CLI, the equivalent installed command will be
-`npx vigesimal analyze results.json`. It is not a promise about the currently
-published package. Tokenizer mode requires `js-tiktoken` installed alongside it.
+Tokenizer mode requires `js-tiktoken` installed alongside the package.
 
 ## Evaluate before integrating
 
@@ -83,7 +94,7 @@ and schema mismatches fail explicitly.
 
 ## Supported data
 
-- Arrays of plain, flat records with homogeneous types per column.
+- Arrays of plain records with one type per column.
 - Strings, booleans, finite numbers other than negative zero, and null.
 - Empty arrays.
 - Records with missing fields. `analyze()` keeps them missing; `encode()` writes

@@ -1,4 +1,4 @@
-# Typed wire format (unreleased)
+# Typed wire format (2.0 preview)
 
 ```text
 ## employees: 3 rows

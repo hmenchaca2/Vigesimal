@@ -154,8 +154,9 @@ Stated plainly so you don't have to discover them yourself:
 | Vigesimal v1 | **59.2%** | **1,870** |
 | toon | 57.0% | 1,883 |
 
-The ranking replicates: vigesimal leads toon on both accuracy (+2.2 pts) and
-tokens on a second, stronger model. Notes: (a) thinking was explicitly disabled
+Vigesimal scored 2.2 points higher than the TOON-style baseline, a gap of four
+questions out of 179. That is too small to show that either format is more
+accurate. Notes: (a) thinking was explicitly disabled
 to match the Haiku condition; (b) two calls (of 358) failed with transient 529
 overload errors and are scored as wrong; (c) raw JSONLs in
 [`benchmark/results/sonnet5/`](benchmark/results/sonnet5/). Absolute accuracy
