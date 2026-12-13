@@ -60,7 +60,7 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   if (lines[i]?.startsWith('codes: ')) {
     let src = lines[i++].slice(7)
     while (src) {
-      const pair = /^([A-Z][1-9A-J])=("(?:[^"]|"")*"|[^\s"]+)(?: |$)/.exec(src)
+      const pair = /^([A-Z][1-9A-J]|[A-Za-z])=("(?:[^"]|"")*"|[^\s"]+)(?: |$)/.exec(src)
       if (!pair || codes.has(pair[1])) throw new Error('Invalid or duplicate dictionary declaration')
       const value = pair[2].startsWith('"') ? pair[2].slice(1, -1).replace(/""/g, '"') : pair[2]
       codes.set(pair[1], value)

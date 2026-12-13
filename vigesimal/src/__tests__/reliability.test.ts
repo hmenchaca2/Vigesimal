@@ -154,3 +154,30 @@ describe('tab separator', () => {
     expect(encode(rows, { separator: 'auto', est: tabCost })).toContain('fields: id,msg,tag')
   })
 })
+
+describe('short dictionary codes', () => {
+  const est = (s: string) => s.length // every repeated long value pays
+  it('uses mnemonic single letters, one case per letter, never a literal value', () => {
+    const rows = [
+      ...Array.from({ length: 6 }, (_, i) => ({ id: i, dept: 'Marketing', role: 'Manager', grade: 'M' })),
+      ...Array.from({ length: 6 }, (_, i) => ({ id: i + 6, dept: 'Engineering', role: 'Engineer', grade: 'E' })),
+    ]
+    const block = encode(rows, { codes: 'short', est })
+    const declared = block.split('\n').find(l => l.startsWith('codes: '))!.slice(7).split(' ').map(p => p.split('=')[0])
+    expect(declared.every(code => /^[A-Za-z]$/.test(code))).toBe(true)
+    expect(declared).not.toContain('M') // literal grade value
+    expect(declared).not.toContain('E')
+    expect(new Set(declared.map(c => c.toUpperCase())).size).toBe(declared.length)
+    expect(block).toContain('A=Marketing') // next letter of the value
+    expect(decode(block)).toEqual(rows)
+  })
+
+  it('round-trips through analyze with either separator', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ id: i, city: ['New York', 'San Francisco', 'Q'][i % 3], ok: i % 2 === 0 }))
+    for (const separator of [',', '\t'] as const) {
+      const report = analyze(rows, { codes: 'short', est, separator })
+      expect(report.roundTrip).toBe(true)
+      expect(decode(report.encoded!)).toEqual(rows)
+    }
+  })
+})

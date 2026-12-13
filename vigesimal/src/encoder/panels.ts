@@ -1,6 +1,6 @@
 import type { DeltaMap, FieldType, VigesimalSchema } from '../types'
 import { encodeScalar, quoteCsv, type Separator } from './scalars'
-import { buildCodes, codesValue, estTokens, type TokenEstimator } from './codes'
+import { buildCodes, codesValue, estTokens, type CodeStyle, type TokenEstimator } from './codes'
 import { validateField, validateName, validateRecords, validateSchema } from '../schema/validate'
 
 export const LEGEND = 'null: _'
@@ -109,14 +109,15 @@ export function encodeTabular(
   records: Record<string, unknown>[],
   schema: VigesimalSchema,
   est?: TokenEstimator,
-  separator: Separator | 'auto' = ','
+  separator: Separator | 'auto' = ',',
+  style: CodeStyle = 'field'
 ): string {
   validateName(name)
   validateRecords(records, schema)
   if (records.length === 0) return `## ${name}: 0 rows\n`
   const hasNull = hasNullCell(records, schema)
   const build = (sep: Separator) => {
-    const codes = buildCodes(schema.fields.map(f => f.name), records, est, sep)
+    const codes = buildCodes(schema.fields.map(f => f.name), records, est, sep, style)
     return encodeHeader(name, records.length, schema, codes, hasNull, sep) + encodeBody(records, schema, codes, sep)
   }
   if (separator !== 'auto') return build(separator)

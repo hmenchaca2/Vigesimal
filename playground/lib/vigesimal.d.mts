@@ -50,10 +50,20 @@ interface VerifyResult {
     errors: string[];
 }
 
+declare function quoteCsv(s: string): string;
+/** Cell separator. Tabs are chosen per block when they tokenize smaller. */
+type Separator = ',' | '\t';
+declare function encodeScalar(v: unknown, sep?: Separator): string;
+declare function decodeScalar(s: string, type: FieldType, legacyBool?: boolean): unknown;
+declare function splitCsvRow(line: string, sep?: Separator): string[];
+
 type TokenEstimator = (s: string) => number;
 declare function estTokens(s: string): number;
 declare function fieldLetters(fields: string[]): Map<string, string>;
-declare function buildCodes(fields: string[], records: Record<string, unknown>[], est?: TokenEstimator): Map<string, Map<string, string>>;
+/** 'field': per-field codes like D1 (two tokens after a separator).
+ * 'short': block-wide single letters like J (one token), at most 52. */
+type CodeStyle = 'field' | 'short';
+declare function buildCodes(fields: string[], records: Record<string, unknown>[], est?: TokenEstimator, sep?: Separator, style?: CodeStyle): Map<string, Map<string, string>>;
 
 interface EncodeOptions {
     /** Dataset name shown in the header. Default: "data". */
@@ -62,6 +72,12 @@ interface EncodeOptions {
     schema?: VigesimalSchema;
     /** Token estimator for code-payoff decisions (e.g. js-tiktoken-backed). */
     est?: TokenEstimator;
+    /** Cell separator. 'auto' writes comma and tab blocks and keeps the one
+     * smaller under `est`. Default ','; `analyze` defaults to 'auto'. */
+    separator?: ',' | '\t' | 'auto';
+    /** Dictionary code style: 'field' (D1, default) or 'short' (single
+     * letters, one token cheaper per coded cell; experimental). */
+    codes?: CodeStyle;
 }
 /** Infer the schema and encode records as a typed block. */
 declare function encode(records: Record<string, unknown>[], options?: EncodeOptions): string;
@@ -136,18 +152,13 @@ declare function inferSchema(name: string, sampleData: Record<string, unknown>[]
 
 declare function buildCodex(schema: VigesimalSchema): string;
 
-declare function quoteCsv(s: string): string;
-declare function encodeScalar(v: unknown): string;
-declare function decodeScalar(s: string, type: FieldType, legacyBool?: boolean): unknown;
-declare function splitCsvRow(line: string): string[];
-
 declare const LEGEND = "null: _";
 /** Legend of pre-2.0 blocks, whose boolean cells are spelled 1/0. */
 declare const LEGACY_LEGEND = "bool: 1=yes 0=no  null: _";
 type CodeTable = Map<string, Map<string, string>>;
-declare function encodeHeader(name: string, rowCount: number, schema: VigesimalSchema, codes: CodeTable): string;
+declare function encodeHeader(name: string, rowCount: number, schema: VigesimalSchema, codes: CodeTable, hasNull?: boolean, sep?: Separator): string;
 declare function encodeRow(record: Record<string, unknown>, schema: VigesimalSchema, codes: CodeTable): string;
-declare function encodeTabular(name: string, records: Record<string, unknown>[], schema: VigesimalSchema, est?: TokenEstimator): string;
+declare function encodeTabular(name: string, records: Record<string, unknown>[], schema: VigesimalSchema, est?: TokenEstimator, separator?: Separator | 'auto', style?: CodeStyle): string;
 declare function encodeDelta(delta: DeltaMap): string;
 
 declare function decodeTabular(encoded: string, schema?: VigesimalSchema): Record<string, unknown>[];

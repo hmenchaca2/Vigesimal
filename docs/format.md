@@ -1,18 +1,33 @@
 # Typed wire format (unreleased)
 
 ```text
-## employees: 2 rows
+## employees: 3 rows
 fields: id,department,active
-types: string,string,boolean
+types: str,str,bool
 codes: D1=Engineering
 null: _
 
 00123,D1,true
 00124,D1,false
+00125,_,true
 ```
 
 The dictionary line is optional and selected by a payoff heuristic. The type line
-is required in newly emitted nonempty blocks. Legacy blocks without types are
+is required in newly emitted nonempty blocks. Types are written `str`, `num`,
+`bool` (one token each after a separator in o200k/cl100k); decoders also accept
+`string`, `numeric`, `boolean`. The `null: _` legend appears only when the block
+contains a null cell; without it, the blank separator line is mandatory.
+
+### Separator
+
+Cells are separated by commas or tabs. The `fields:` and `types:` lists use the
+same separator as the rows, and decoders detect a tab block from the `fields:`
+line (field names cannot contain tabs). Single-field blocks always use commas.
+Tabs tokenize smaller on multi-word text and larger on short words, so
+`separator: 'auto'` (the `analyze` default) writes both and keeps the smaller
+under the supplied counter. A cell is quoted when it contains the active
+separator, a quote, CR or LF, or is empty or `_`; in a tab block, commas need no
+quoting. Legacy blocks without types are
 readable: supply a schema to recover types, or receive strings/null.
 
 An empty dataset is `## <name>: 0 rows\n`. Nonempty datasets require at least
@@ -59,10 +74,17 @@ on the older decoder's permissive repair behavior.
 
 ## Dictionaries and accounting
 
-Codes are one uppercase letter plus a digit from `1-9A-J`, at most 19 per field
-and 26 coded fields. Candidate selection estimates substitution payoff with an
+Default (`codes: 'field'`) codes are one uppercase letter plus a digit from
+`1-9A-J`, at most 19 per field and 26 coded fields. Candidate selection estimates substitution payoff with an
 `X1` placeholder, costing each cell with its leading comma (`,value` vs `,X1`),
-since a one-token word would otherwise look worth replacing by a two-token code. Even a real counter does not make that heuristic an exact
+since a one-token word would otherwise look worth replacing by a two-token code.
+
+Experimental `codes: 'short'` uses block-wide single letters (`J=Junior`),
+one token cheaper per coded cell than `D1`, and therefore codes more values.
+Letters prefer the value's own letters, each letter is used in one case only
+(never both `M` and `m`), at most 26 codes, and no code equals a literal string
+in the block. Decoders accept both styles. Short codes put more lookups in
+front of the model; measure task quality before enabling them. Even a real counter does not make that heuristic an exact
 whole-block optimization. `analyze` compares complete output against compact
 JSON, so dictionary overhead cannot produce a larger selected payload under
 the chosen counter. The analyzer also compares coded and uncoded Vigesimal

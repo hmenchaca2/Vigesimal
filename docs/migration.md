@@ -25,6 +25,11 @@ release, not silently replace 1.0.0. The working tree is not a published release
    This decoder still reads blocks with the old `bool: 1=yes 0=no  null: _`
    legend and `1`/`0` booleans; older decoders cannot read new blocks. Any
    prompt or parser that assumed `1`/`0` booleans must be updated.
+11. Types are written `str`/`num`/`bool`, the `null: _` legend is omitted when
+    no cell is null, and blocks may be tab-separated (`analyze` picks comma or
+    tab by measured size). This decoder reads all of these and the older
+    spellings; parsers that split rows on commas must detect tabs from the
+    `fields:` line.
 
 Run saved fixtures through both producers and consumers before rollout. Re-run
 model-quality tests: the old benchmark does not validate the new payloads.

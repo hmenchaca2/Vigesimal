@@ -21,7 +21,7 @@ function parseNumericLiteral(text) {
 function quoteCsv(s) {
   return '"' + s.replace(/"/g, '""') + '"';
 }
-function encodeScalar(v) {
+function encodeScalar(v, sep = ",") {
   if (v === true) return "true";
   if (v === false) return "false";
   if (v === null || v === void 0) return "_";
@@ -29,7 +29,7 @@ function encodeScalar(v) {
     throw new Error("Unsupported scalar value");
   }
   const s = String(v);
-  if (s === "" || s === "_" || /[,"\r\n]/.test(s)) return quoteCsv(s);
+  if (s === "" || s === "_" || /["\r\n]/.test(s) || s.includes(sep)) return quoteCsv(s);
   return s;
 }
 function decodeScalar(s, type, legacyBool = false) {
@@ -48,7 +48,7 @@ function decodeScalar(s, type, legacyBool = false) {
   }
   return raw;
 }
-function splitCsvRow(line) {
+function splitCsvRow(line, sep = ",") {
   const parts = [];
   let current = "";
   let inQuotes = false;
@@ -71,7 +71,7 @@ function splitCsvRow(line) {
       if (closed) throw new Error("Unexpected quote after CSV field");
       current += '"';
       inQuotes = true;
-    } else if (ch === ",") {
+    } else if (ch === sep) {
       parts.push(current);
       current = "";
       closed = false;
@@ -120,8 +120,9 @@ function fieldLetters(fields) {
   }
   return letters;
 }
-function buildCodes(fields, records, est = estTokens) {
-  const codeCost = est(",X1");
+function buildCodes(fields, records, est = estTokens, sep = ",", style = "field") {
+  if (style === "short") return buildShortCodes(fields, records, est, sep);
+  const codeCost = est(`${sep}X1`);
   const qualifying = /* @__PURE__ */ new Map();
   for (const field of fields) {
     const counts = /* @__PURE__ */ new Map();
@@ -132,7 +133,8 @@ function buildCodes(fields, records, est = estTokens) {
     const payers = [];
     const gain = /* @__PURE__ */ new Map();
     for (const [value, occ] of counts) {
-      const g = occ * (est(`,${encodeScalar(value)}`) - codeCost) - est(` X1=${codesValue(value)}`);
+      if (occ < 2) continue;
+      const g = occ * (est(`${sep}${encodeScalar(value, sep)}`) - codeCost) - est(` X1=${codesValue(value)}`);
       if (g > 0) {
         payers.push([value, occ]);
         gain.set(value, g);
@@ -151,6 +153,39 @@ function buildCodes(fields, records, est = estTokens) {
     const m = /* @__PURE__ */ new Map();
     payers.forEach(([value], i) => m.set(value, `${letter}${DIGITS[i]}`));
     codes.set(field, m);
+  }
+  return codes;
+}
+var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+function buildShortCodes(fields, records, est, sep) {
+  const codeCost = est(`${sep}Q`);
+  const literals = /* @__PURE__ */ new Set();
+  const candidates = [];
+  for (const field of fields) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const r of records) {
+      const v = r[field];
+      if (typeof v === "string") counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+    for (const [value, occ] of counts) {
+      literals.add(value);
+      if (occ < 2) continue;
+      const gain = occ * (est(`${sep}${encodeScalar(value, sep)}`) - codeCost) - est(` Q=${codesValue(value)}`);
+      if (gain > 0) candidates.push({ field, value, gain });
+    }
+  }
+  candidates.sort((a, b) => b.gain - a.gain);
+  const free = [...LETTERS].filter((letter) => !literals.has(letter));
+  const codes = /* @__PURE__ */ new Map();
+  for (const { field, value } of candidates) {
+    if (!free.length) break;
+    const own = [...value].filter((ch) => /[A-Za-z]/.test(ch)).map((ch) => ch.toUpperCase());
+    const pick = own.find((l) => free.includes(l)) ?? free.find((l) => l === l.toUpperCase()) ?? free[0];
+    for (const variant of [pick.toUpperCase(), pick.toLowerCase()]) {
+      if (free.includes(variant)) free.splice(free.indexOf(variant), 1);
+    }
+    if (!codes.has(field)) codes.set(field, /* @__PURE__ */ new Map());
+    codes.get(field).set(value, pick);
   }
   return codes;
 }
@@ -176,14 +211,19 @@ function validateRecords(records, schema) {
   if (!Array.isArray(records)) throw new Error("Expected an array of flat records");
   if (schema) validateSchema(schema);
   const types = /* @__PURE__ */ new Map();
+  const byName = new Map(schema?.fields.map((f) => [f.name, f]));
+  const checkedKeys = /* @__PURE__ */ new Set();
   for (const [index, row] of records.entries()) {
     if (!row || typeof row !== "object" || Array.isArray(row) || ![Object.prototype, null].includes(Object.getPrototypeOf(row))) {
       throw new Error(`Row ${index}: expected a plain record`);
     }
     if (Object.getOwnPropertySymbols(row).length) throw new Error(`Row ${index}: symbol keys are unsupported`);
     for (const key of Object.keys(row)) {
-      validateField(key);
-      const field = schema?.fields.find((f) => f.name === key);
+      if (!checkedKeys.has(key)) {
+        validateField(key);
+        checkedKeys.add(key);
+      }
+      const field = byName.get(key);
       if (schema && !field) throw new Error(`Row ${index}: field ${key} is missing from schema`);
       const value = row[key];
       if (value === null || value === void 0) continue;
@@ -206,11 +246,27 @@ function validateRecords(records, schema) {
 // src/encoder/panels.ts
 var LEGEND = "null: _";
 var LEGACY_LEGEND = "bool: 1=yes 0=no  null: _";
-function encodeHeader(name, rowCount, schema, codes) {
+var TYPE_WIRE = { string: "str", numeric: "num", boolean: "bool" };
+var TYPE_FROM_WIRE = {
+  str: "string",
+  num: "numeric",
+  bool: "boolean",
+  string: "string",
+  numeric: "numeric",
+  boolean: "boolean"
+};
+function typesLine(schema, sep = ",") {
+  return `types: ${schema.fields.map((f) => TYPE_WIRE[f.type]).join(sep)}`;
+}
+function hasNullCell(records, schema) {
+  return records.some((r) => schema.fields.some((f) => r[f.name] === null || r[f.name] === void 0 || !Object.prototype.hasOwnProperty.call(r, f.name)));
+}
+function encodeHeader(name, rowCount, schema, codes, hasNull = true, sep = ",") {
   validateName(name);
   validateSchema(schema);
-  const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map((f) => f.name).join(",")}`];
-  lines.push(`types: ${schema.fields.map((f) => f.type).join(",")}`);
+  if (sep === "	" && schema.fields.length < 2) throw new Error("Tab separator needs at least two fields");
+  const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map((f) => f.name).join(sep)}`];
+  lines.push(typesLine(schema, sep));
   if (codes.size > 0) {
     const pairs = [];
     for (const field of schema.fields) {
@@ -220,34 +276,49 @@ function encodeHeader(name, rowCount, schema, codes) {
     }
     lines.push("codes: " + pairs.join(" "));
   }
-  lines.push(LEGEND);
+  if (hasNull) lines.push(LEGEND);
   lines.push("");
   lines.push("");
   return lines.join("\n");
 }
 function encodeRow(record, schema, codes) {
   validateRecords([record], schema);
-  const assigned = new Set([...codes.values()].flatMap((m) => [...m.values()]));
+  return renderRow(record, schema, codes, assignedCodes(codes), ",");
+}
+function assignedCodes(codes) {
+  return new Set([...codes.values()].flatMap((m) => [...m.values()]));
+}
+function renderRow(record, schema, codes, assigned, sep) {
   return schema.fields.map((f) => {
     const v = Object.prototype.hasOwnProperty.call(record, f.name) ? record[f.name] : void 0;
-    const fieldCodes = codes.get(f.name);
-    if (fieldCodes && typeof v === "string") {
-      const code = fieldCodes.get(v);
+    if (typeof v === "string") {
+      const code = codes.get(f.name)?.get(v);
       if (code !== void 0) return code;
+      if (assigned.has(v)) return quoteCsv(v);
     }
-    if (typeof v === "string" && assigned.has(v)) return quoteCsv(v);
-    return encodeScalar(v);
-  }).join(",");
+    return encodeScalar(v, sep);
+  }).join(sep);
 }
-function encodeTabular(name, records, schema, est) {
+function encodeBody(records, schema, codes, sep = ",") {
+  const assigned = assignedCodes(codes);
+  return records.map((r) => renderRow(r, schema, codes, assigned, sep)).join("\n") + "\n";
+}
+function encodeTabular(name, records, schema, est, separator = ",", style = "field") {
   validateName(name);
   validateRecords(records, schema);
   if (records.length === 0) return `## ${name}: 0 rows
 `;
-  const codes = buildCodes(schema.fields.map((f) => f.name), records, est);
-  const header = encodeHeader(name, records.length, schema, codes);
-  const rows = records.map((r) => encodeRow(r, schema, codes));
-  return header + rows.join("\n") + "\n";
+  const hasNull = hasNullCell(records, schema);
+  const build = (sep) => {
+    const codes = buildCodes(schema.fields.map((f) => f.name), records, est, sep, style);
+    return encodeHeader(name, records.length, schema, codes, hasNull, sep) + encodeBody(records, schema, codes, sep);
+  };
+  if (separator !== "auto") return build(separator);
+  const comma = build(",");
+  if (schema.fields.length < 2) return comma;
+  const tab = build("	");
+  const count = est ?? estTokens;
+  return count(tab) < count(comma) ? tab : comma;
 }
 function encodeDelta(delta) {
   const pairs = Object.entries(delta).map(([k, v]) => {
@@ -291,7 +362,8 @@ function decodeTabular(encoded, schema) {
   if (!Number.isSafeInteger(count)) throw new Error("Invalid row count");
   if (count === 0 && lines.length === 1) return [];
   if (!lines[1]?.startsWith("fields: ")) throw new Error('Malformed vigesimal block: missing "fields:" line');
-  const fields = lines[1].slice(8).split(",");
+  const sep = lines[1].includes("	") ? "	" : ",";
+  const fields = lines[1].slice(8).split(sep);
   fields.forEach(validateField);
   if (new Set(fields).size !== fields.length) throw new Error("Duplicate fields");
   if (schema && (schema.fields.length !== fields.length || schema.fields.some((f, i2) => f.name !== fields[i2]))) {
@@ -300,8 +372,8 @@ function decodeTabular(encoded, schema) {
   let i = 2;
   let types = schema?.fields.map((f) => f.type) ?? fields.map(() => "string");
   if (lines[i]?.startsWith("types: ")) {
-    const declared = lines[i++].slice(7).split(",");
-    if (declared.length !== fields.length || declared.some((t) => !["numeric", "boolean", "string"].includes(t))) {
+    const declared = lines[i++].slice(7).split(sep).map((t) => Object.prototype.hasOwnProperty.call(TYPE_FROM_WIRE, t) ? TYPE_FROM_WIRE[t] : void 0);
+    if (declared.length !== fields.length || declared.some((t) => t === void 0)) {
       throw new Error("Invalid type declaration");
     }
     if (schema && declared.some((t, index) => t !== types[index])) throw new Error("Schema types do not match the block");
@@ -311,20 +383,26 @@ function decodeTabular(encoded, schema) {
   if (lines[i]?.startsWith("codes: ")) {
     let src = lines[i++].slice(7);
     while (src) {
-      const pair = /^([A-Z][1-9A-J])=("(?:[^"]|"")*"|[^\s"]+)(?: |$)/.exec(src);
+      const pair = /^([A-Z][1-9A-J]|[A-Za-z])=("(?:[^"]|"")*"|[^\s"]+)(?: |$)/.exec(src);
       if (!pair || codes.has(pair[1])) throw new Error("Invalid or duplicate dictionary declaration");
       const value = pair[2].startsWith('"') ? pair[2].slice(1, -1).replace(/""/g, '"') : pair[2];
       codes.set(pair[1], value);
       src = src.slice(pair[0].length);
     }
   }
-  const legend = lines[i++];
-  if (legend !== LEGEND && legend !== LEGACY_LEGEND) throw new Error("Malformed vigesimal block: missing legend line");
+  const legend = lines[i];
   const legacyBool = legend === LEGACY_LEGEND;
-  if (lines[i] === "") i++;
+  if (legend === LEGEND || legacyBool) {
+    i++;
+    if (lines[i] === "") i++;
+  } else if (legend === "") {
+    i++;
+  } else {
+    throw new Error("Malformed vigesimal block: missing legend line");
+  }
   const out = [];
   for (const line of lines.slice(i)) {
-    const parts = splitCsvRow(line);
+    const parts = splitCsvRow(line, sep);
     if (parts.length !== fields.length) throw new Error(`Row ${out.length}: field count mismatch`);
     const entries = fields.map((field, index) => {
       const part = parts[index];
@@ -389,7 +467,7 @@ function inferSchema(name, sampleData) {
 function encode(records, options = {}) {
   const name = options.name ?? "data";
   const schema = options.schema ?? inferSchema(name, records);
-  return encodeTabular(name, records, schema, options.est);
+  return encodeTabular(name, records, schema, options.est, options.separator, options.codes);
 }
 function decode(encoded, schema) {
   return decodeTabular(encoded, schema);
@@ -448,12 +526,21 @@ function analyze(data, options = {}) {
   }
   if (supported) {
     const rows = data;
-    encoded = encode(rows, { ...options, schema, est: count });
-    if (rows.length && encoded.includes("\ncodes: ")) {
-      const codes = /* @__PURE__ */ new Map();
-      const uncoded = encodeHeader(options.name ?? "data", rows.length, schema, codes) + rows.map((row) => encodeRow(row, schema, codes)).join("\n") + "\n";
-      if (count(uncoded) <= count(encoded)) encoded = uncoded;
+    const name = options.name ?? "data";
+    const seps = options.separator && options.separator !== "auto" ? [options.separator] : schema.fields.length > 1 ? [",", "	"] : [","];
+    const hasNull = hasNullCell(rows, schema);
+    let best = null;
+    for (const sep of seps) {
+      const coded = encode(rows, { ...options, schema, est: count, separator: sep });
+      const candidates = [coded];
+      if (rows.length && coded.includes("\ncodes: ")) {
+        candidates.unshift(encodeHeader(name, rows.length, schema, /* @__PURE__ */ new Map(), hasNull, sep) + encodeBody(rows, schema, /* @__PURE__ */ new Map(), sep));
+      }
+      for (const candidate of candidates) {
+        if (best === null || count(candidate) < count(best)) best = candidate;
+      }
     }
+    encoded = best;
     const decoded = decode(encoded);
     roundTrip = decoded.length === rows.length && decoded.every((row, index) => Object.keys(row).length === Object.keys(rows[index]).length && Object.keys(row).every((key) => Object.is(row[key], rows[index][key])));
     if (!roundTrip) warnings.push("Round-trip verification failed; keeping JSON");
@@ -686,7 +773,7 @@ var AdaptiveCompressor = class {
           sessionTurnCount: tracker.getTurnCount(),
           shouldReset: deltaResult.type === "reset"
         });
-        const output = deltaResult.type === "reset" ? encodeHeader(schemaName, 1, schema, /* @__PURE__ */ new Map()) + encodeRow(state, schema, /* @__PURE__ */ new Map()) + "\n" : encodeDelta(deltaResult.delta);
+        const output = deltaResult.type === "reset" ? encodeHeader(schemaName, 1, schema, /* @__PURE__ */ new Map(), hasNullCell([state], schema)) + encodeRow(state, schema, /* @__PURE__ */ new Map()) + "\n" : encodeDelta(deltaResult.delta);
         return { output, panelsUsed: panels, stats: makeStats(JSON.stringify(state), output) };
       },
       reset() {
@@ -711,7 +798,7 @@ function buildCodex(schema) {
   validateSchema(schema);
   const lines = [
     `fields: ${schema.fields.map((f) => f.name).join(",")}`,
-    `types: ${schema.fields.map((f) => f.type).join(",")}`,
+    typesLine(schema),
     LEGEND
   ];
   for (const field of schema.fields) {

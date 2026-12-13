@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T15:38:46.106Z",
+  "generatedAt": "2026-12-13T15:53:35.499Z",
   "kind": "local-serialization-only",
   "tokenizer": "o200k_base",
   "runtime": "v22.23.5",
@@ -14,8 +14,8 @@
     "typescript": "^5.4.0",
     "vitest": "5.0.0"
   },
-  "librarySha256": "35406253204c25c895d352ab159489a9cfc67ae495c4772527b7c2eb46527f79",
-  "harnessSha256": "a3263bf65da7067d7587af9b1dcd210e499e9438390c25fd4487b6b987dfa6a1",
+  "librarySha256": "684c680f10bc3aa95aa7c9b404d3720fe941e34803fbc510b86d7edeafb7ac02",
+  "harnessSha256": "493b930b09450811b87db28267f22fd7f11554baefc8af9a3863ed501943ffe6",
   "modelCalls": 0,
   "encodingSamples": 5,
   "limitations": [
@@ -33,7 +33,7 @@
       "encoder": "json_compact",
       "tokens": 106,
       "bytes": 394,
-      "medianEncodingMs": 0.0017500000000154614,
+      "medianEncodingMs": 0.0017430000000331347,
       "roundTrip": "JSON values",
       "datasetSha256": "59e0a7caa1763dffdda24a551456117ff1404f2c1a0d2bbb44fa97bde2beae63",
       "payloadSha256": "7ab1507b6a03cd4ef7986011c5939f5d931a2b7db007425d49dbbc9e1eb2265f"
@@ -44,7 +44,7 @@
       "encoder": "json_pretty",
       "tokens": 174,
       "bytes": 525,
-      "medianEncodingMs": 0.001518000000032771,
+      "medianEncodingMs": 0.0016109999999116553,
       "roundTrip": "JSON values",
       "datasetSha256": "59e0a7caa1763dffdda24a551456117ff1404f2c1a0d2bbb44fa97bde2beae63",
       "payloadSha256": "59e0a7caa1763dffdda24a551456117ff1404f2c1a0d2bbb44fa97bde2beae63"
@@ -55,7 +55,7 @@
       "encoder": "toon_official",
       "tokens": 131,
       "bytes": 391,
-      "medianEncodingMs": 0.05341800000007879,
+      "medianEncodingMs": 0.0741769999999633,
       "roundTrip": "JSON values",
       "datasetSha256": "59e0a7caa1763dffdda24a551456117ff1404f2c1a0d2bbb44fa97bde2beae63",
       "payloadSha256": "a466902b0be9873ebb0c3b946f16ad75a1038c1e96b1891a8b45ec9cc57515d6"
@@ -66,7 +66,7 @@
       "encoder": "json_compact",
       "tokens": 2922,
       "bytes": 10279,
-      "medianEncodingMs": 0.023066999999969084,
+      "medianEncodingMs": 0.04284500000005664,
       "roundTrip": "JSON values",
       "datasetSha256": "22fb30217c7a873f8f7e0f4ef51099811a77cfb047fe7bd0207cd22118c9c137",
       "payloadSha256": "60f11c2c48169b09b422b1a45272ab97f755bc8a27fab3bb6fd3352bdb0b000c"
@@ -77,7 +77,7 @@
       "encoder": "json_pretty",
       "tokens": 4471,
       "bytes": 13280,
-      "medianEncodingMs": 0.030061999999929867,
+      "medianEncodingMs": 0.051853999999934786,
       "roundTrip": "JSON values",
       "datasetSha256": "22fb30217c7a873f8f7e0f4ef51099811a77cfb047fe7bd0207cd22118c9c137",
       "payloadSha256": "71e777ea1cfd4e80094a10671acc7d73ef54655e0f3ae60e4291d0908dfeeed5"
@@ -88,7 +88,7 @@
       "encoder": "toon_official",
       "tokens": 1771,
       "bytes": 4129,
-      "medianEncodingMs": 0.5685539999999492,
+      "medianEncodingMs": 0.8724619999999277,
       "roundTrip": "JSON values",
       "datasetSha256": "22fb30217c7a873f8f7e0f4ef51099811a77cfb047fe7bd0207cd22118c9c137",
       "payloadSha256": "64cbd5bcc196e8727c52841b2ca14868b806da32ee843711901c4ea765f3fe1f"
@@ -97,12 +97,23 @@
       "dataset": "ecommerce_orders",
       "track": "flat",
       "encoder": "vigesimal_typed",
-      "tokens": 1712,
-      "bytes": 3796,
-      "medianEncodingMs": 5.843031999999994,
+      "tokens": 1681,
+      "bytes": 3943,
+      "medianEncodingMs": 13.181782999999996,
       "roundTrip": "JSON values",
       "datasetSha256": "22fb30217c7a873f8f7e0f4ef51099811a77cfb047fe7bd0207cd22118c9c137",
-      "payloadSha256": "b92177739d024f14d569c2ba13f5aaef4d6303dea38afd1a6c0034f6d620eacb"
+      "payloadSha256": "a9f9c2230f036e793ac0e0477ed2e37d1e5e0e9ddfb0602e3ebece0df367d650"
+    },
+    {
+      "dataset": "ecommerce_orders",
+      "track": "flat",
+      "encoder": "vigesimal_short_codes",
+      "tokens": 1579,
+      "bytes": 3448,
+      "medianEncodingMs": 11.222308999999996,
+      "roundTrip": "JSON values",
+      "datasetSha256": "22fb30217c7a873f8f7e0f4ef51099811a77cfb047fe7bd0207cd22118c9c137",
+      "payloadSha256": "2a44d58c1b8d73444e8556950ee48697137b239bafff0a32e88fa24defaae434"
     },
     {
       "dataset": "ecommerce_orders",
@@ -110,7 +121,7 @@
       "encoder": "csv_rfc4180",
       "tokens": 1718,
       "bytes": 4074,
-      "medianEncodingMs": 0.4978079999999636,
+      "medianEncodingMs": 0.7132870000000366,
       "roundTrip": "textual cells only",
       "datasetSha256": "22fb30217c7a873f8f7e0f4ef51099811a77cfb047fe7bd0207cd22118c9c137",
       "payloadSha256": "27ae0fe839fd859cd606d61cace3a5526b58da926d24cdd676c7880172e2f003"
@@ -121,7 +132,7 @@
       "encoder": "json_compact",
       "tokens": 3750,
       "bytes": 13868,
-      "medianEncodingMs": 0.028311000000030617,
+      "medianEncodingMs": 0.07885899999996582,
       "roundTrip": "JSON values",
       "datasetSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d",
       "payloadSha256": "5ddb3920559133ee954585adbcc71827c6fb165914da110a5e392f994859423c"
@@ -132,7 +143,7 @@
       "encoder": "json_pretty",
       "tokens": 6450,
       "bytes": 19269,
-      "medianEncodingMs": 0.08879699999999957,
+      "medianEncodingMs": 0.0620729999999412,
       "roundTrip": "JSON values",
       "datasetSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d",
       "payloadSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d"
@@ -143,7 +154,7 @@
       "encoder": "toon_official",
       "tokens": 1943,
       "bytes": 5237,
-      "medianEncodingMs": 0.5843079999999645,
+      "medianEncodingMs": 0.9321930000000975,
       "roundTrip": "JSON values",
       "datasetSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d",
       "payloadSha256": "477cca5df39ec0b260d7bc7089c476aa5bd713fe249fe4155e6f2406417a80b9"
@@ -152,12 +163,23 @@
       "dataset": "employee_records",
       "track": "flat",
       "encoder": "vigesimal_typed",
-      "tokens": 1759,
-      "bytes": 5141,
-      "medianEncodingMs": 3.183059000000071,
+      "tokens": 1752,
+      "bytes": 5106,
+      "medianEncodingMs": 17.4052650000001,
       "roundTrip": "JSON values",
       "datasetSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d",
-      "payloadSha256": "d11d18c79dcbcb0d6d934e2ffa49ccdda8aa53ad77d097614408685bef54ecd2"
+      "payloadSha256": "b60f46d0949c8406f85bc426f0e66d83674bb465a2a1130d33c35fe6ec861ff6"
+    },
+    {
+      "dataset": "employee_records",
+      "track": "flat",
+      "encoder": "vigesimal_short_codes",
+      "tokens": 1488,
+      "bytes": 3771,
+      "medianEncodingMs": 10.320903000000044,
+      "roundTrip": "JSON values",
+      "datasetSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d",
+      "payloadSha256": "3921974966af41334a27d9d06bd907b49cbdc3bbe90d3f41f382b96d3f116543"
     },
     {
       "dataset": "employee_records",
@@ -165,7 +187,7 @@
       "encoder": "csv_rfc4180",
       "tokens": 1740,
       "bytes": 5131,
-      "medianEncodingMs": 0.22643700000003264,
+      "medianEncodingMs": 0.4038350000000719,
       "roundTrip": "textual cells only",
       "datasetSha256": "98c6b934654be284f38c0330bf1973ef9681ae60fefc46c09b4a0779626ae05d",
       "payloadSha256": "bd340cf132dbc9398c746b514043f9ea22b3557999ff982b5a93dc0ff4be382f"
@@ -176,7 +198,7 @@
       "encoder": "json_compact",
       "tokens": 3051,
       "bytes": 11147,
-      "medianEncodingMs": 0.029765999999881387,
+      "medianEncodingMs": 0.052149999999983265,
       "roundTrip": "JSON values",
       "datasetSha256": "711230587ee70ae29c01dd1e1e2d5342232feec7dead1239b89e11ebe8a9f39e",
       "payloadSha256": "288699c8a8c822514e01fca67eeec989df5a5f6ada40ca2c7c1379b75a5ac7e9"
@@ -187,7 +209,7 @@
       "encoder": "json_pretty",
       "tokens": 4851,
       "bytes": 14748,
-      "medianEncodingMs": 0.038633000000118045,
+      "medianEncodingMs": 0.06472699999994802,
       "roundTrip": "JSON values",
       "datasetSha256": "711230587ee70ae29c01dd1e1e2d5342232feec7dead1239b89e11ebe8a9f39e",
       "payloadSha256": "5c77eb9a2abed7d3d3fce3c9db68e505940a3e91992310e682ca8da0fdd4406d"
@@ -198,7 +220,7 @@
       "encoder": "toon_official",
       "tokens": 1792,
       "bytes": 5008,
-      "medianEncodingMs": 0.224713999999949,
+      "medianEncodingMs": 0.4580000000000837,
       "roundTrip": "JSON values",
       "datasetSha256": "711230587ee70ae29c01dd1e1e2d5342232feec7dead1239b89e11ebe8a9f39e",
       "payloadSha256": "80018baef5e19d4ebaa802ce51358832365d1fe19885bc0a2da9762e63934a04"
@@ -207,12 +229,23 @@
       "dataset": "event_logs",
       "track": "flat",
       "encoder": "vigesimal_typed",
-      "tokens": 1810,
-      "bytes": 4814,
-      "medianEncodingMs": 4.482873000000154,
+      "tokens": 1718,
+      "bytes": 4825,
+      "medianEncodingMs": 13.026730000000043,
       "roundTrip": "JSON values",
       "datasetSha256": "711230587ee70ae29c01dd1e1e2d5342232feec7dead1239b89e11ebe8a9f39e",
-      "payloadSha256": "ee8baa0fb57125bdfe834f6d37734d417d5bbfb30971d5bcd95f4069e3b64da1"
+      "payloadSha256": "89bd6f5f430735bef323087f8b4f488cf754dc1730af927a495241e64b1d8544"
+    },
+    {
+      "dataset": "event_logs",
+      "track": "flat",
+      "encoder": "vigesimal_short_codes",
+      "tokens": 1617,
+      "bytes": 4338,
+      "medianEncodingMs": 10.909061999999949,
+      "roundTrip": "JSON values",
+      "datasetSha256": "711230587ee70ae29c01dd1e1e2d5342232feec7dead1239b89e11ebe8a9f39e",
+      "payloadSha256": "10a5d79c89876b66d4a53423163a98274cefdb593cff8b6c70740829dc082049"
     },
     {
       "dataset": "event_logs",
@@ -220,7 +253,7 @@
       "encoder": "csv_rfc4180",
       "tokens": 1789,
       "bytes": 4908,
-      "medianEncodingMs": 0.12451200000009521,
+      "medianEncodingMs": 0.2591469999999845,
       "roundTrip": "textual cells only",
       "datasetSha256": "711230587ee70ae29c01dd1e1e2d5342232feec7dead1239b89e11ebe8a9f39e",
       "payloadSha256": "a859c09fc4834752eb41b672b9f8352d83f7128d3e3d2875da4fb375c1bfa0ea"
@@ -231,7 +264,7 @@
       "encoder": "json_compact",
       "tokens": 5952,
       "bytes": 21619,
-      "medianEncodingMs": 0.03960800000004383,
+      "medianEncodingMs": 0.06928100000004633,
       "roundTrip": "JSON values",
       "datasetSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c",
       "payloadSha256": "1fa0cd8c210d52671ffc519b6160d5d466d9935bd45e0f19598ddc1e5a1136a3"
@@ -242,7 +275,7 @@
       "encoder": "json_pretty",
       "tokens": 9152,
       "bytes": 28220,
-      "medianEncodingMs": 0.04599599999983184,
+      "medianEncodingMs": 0.09465000000000146,
       "roundTrip": "JSON values",
       "datasetSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c",
       "payloadSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c"
@@ -253,7 +286,7 @@
       "encoder": "toon_official",
       "tokens": 3161,
       "bytes": 10806,
-      "medianEncodingMs": 0.3300249999999778,
+      "medianEncodingMs": 0.6746110000001408,
       "roundTrip": "JSON values",
       "datasetSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c",
       "payloadSha256": "1270f901d1424ab2189b1453740bf0465a2f4bffa850becf139f4392b6d921d5"
@@ -262,12 +295,23 @@
       "dataset": "github_repos",
       "track": "flat",
       "encoder": "vigesimal_typed",
-      "tokens": 2952,
-      "bytes": 10344,
-      "medianEncodingMs": 14.765648000000056,
+      "tokens": 2845,
+      "bytes": 10480,
+      "medianEncodingMs": 24.74051200000008,
       "roundTrip": "JSON values",
       "datasetSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c",
-      "payloadSha256": "da2b331f6bbdfb2e22b77f207b309d45910749871449c0f40d347e878f649426"
+      "payloadSha256": "e3c8c1697585e7a4c3a0b1f28b7e1a5a8c875dbf2ed4fc582b29925409f0729b"
+    },
+    {
+      "dataset": "github_repos",
+      "track": "flat",
+      "encoder": "vigesimal_short_codes",
+      "tokens": 2757,
+      "bytes": 10139,
+      "medianEncodingMs": 18.35948600000006,
+      "roundTrip": "JSON values",
+      "datasetSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c",
+      "payloadSha256": "b3c36f994621dad019bd64d3f95c2bbdf3699f0c3d6cd3a6aae8ee5741a474aa"
     },
     {
       "dataset": "github_repos",
@@ -275,7 +319,7 @@
       "encoder": "csv_rfc4180",
       "tokens": 2958,
       "bytes": 10700,
-      "medianEncodingMs": 0.2426749999999629,
+      "medianEncodingMs": 0.38934400000016467,
       "roundTrip": "textual cells only",
       "datasetSha256": "6cd23f92b6fbb7bfac9528115eebc2fd305e0ec77f91e833812d82f54bd0be9c",
       "payloadSha256": "6ba081b328fd5b4b9318503807a228147b5c22cd48e6d38541a3ac12304a3674"
@@ -286,7 +330,7 @@
       "encoder": "json_compact",
       "tokens": 2494,
       "bytes": 6662,
-      "medianEncodingMs": 0.020426000000043132,
+      "medianEncodingMs": 0.032972999999856256,
       "roundTrip": "JSON values",
       "datasetSha256": "fc8b2371e86f31b3350fb15bb1477630b3764df2672b1b9fe3fe9231ea527041",
       "payloadSha256": "aa9405b62d44e2812188adc85300862e8183a9517622376185191f65cd46c1bd"
@@ -297,7 +341,7 @@
       "encoder": "json_pretty",
       "tokens": 3814,
       "bytes": 9183,
-      "medianEncodingMs": 0.04846299999985604,
+      "medianEncodingMs": 0.04172599999992599,
       "roundTrip": "JSON values",
       "datasetSha256": "fc8b2371e86f31b3350fb15bb1477630b3764df2672b1b9fe3fe9231ea527041",
       "payloadSha256": "99859a3116a7323462f8951b28c2ddd80372b29b7805bdc3c46efffb737f7330"
@@ -308,7 +352,7 @@
       "encoder": "toon_official",
       "tokens": 1610,
       "bytes": 2582,
-      "medianEncodingMs": 0.2676400000000285,
+      "medianEncodingMs": 0.22676799999999275,
       "roundTrip": "JSON values",
       "datasetSha256": "fc8b2371e86f31b3350fb15bb1477630b3764df2672b1b9fe3fe9231ea527041",
       "payloadSha256": "dd18a378791b6549d5db468223e2d36eb7622496a72a0109541bff6e5c403815"
@@ -317,12 +361,23 @@
       "dataset": "time_series",
       "track": "flat",
       "encoder": "vigesimal_typed",
-      "tokens": 1515,
-      "bytes": 2551,
-      "medianEncodingMs": 2.1522339999999076,
+      "tokens": 1504,
+      "bytes": 2520,
+      "medianEncodingMs": 3.7205770000000484,
       "roundTrip": "JSON values",
       "datasetSha256": "fc8b2371e86f31b3350fb15bb1477630b3764df2672b1b9fe3fe9231ea527041",
-      "payloadSha256": "99a4972f84139a4bd539a65429e9fffad1fedf0d0a08479da43b200a1ed22199"
+      "payloadSha256": "7bf319422eaa9fe57f2682e47c88c0f0ba0746871ef33adcbf1bbc3f5aa305ab"
+    },
+    {
+      "dataset": "time_series",
+      "track": "flat",
+      "encoder": "vigesimal_short_codes",
+      "tokens": 1504,
+      "bytes": 2520,
+      "medianEncodingMs": 4.034947999999986,
+      "roundTrip": "JSON values",
+      "datasetSha256": "fc8b2371e86f31b3350fb15bb1477630b3764df2672b1b9fe3fe9231ea527041",
+      "payloadSha256": "7bf319422eaa9fe57f2682e47c88c0f0ba0746871ef33adcbf1bbc3f5aa305ab"
     },
     {
       "dataset": "time_series",
@@ -330,7 +385,7 @@
       "encoder": "csv_rfc4180",
       "tokens": 1487,
       "bytes": 2517,
-      "medianEncodingMs": 0.17780800000014096,
+      "medianEncodingMs": 0.20578299999988303,
       "roundTrip": "textual cells only",
       "datasetSha256": "fc8b2371e86f31b3350fb15bb1477630b3764df2672b1b9fe3fe9231ea527041",
       "payloadSha256": "e677a731e34d7ec17a321a39d63235728fa730c4fd04eff42d67d1b20203d6ac"

@@ -28,7 +28,10 @@ for (const filename of readdirSync(join(root, 'benchmark/datasets')).filter(f =>
     ['toon_official', () => toonEncode(data), toonDecode],
   ]
   if (flat) {
-    encoders.push(['vigesimal_typed', () => encode(data, { name: filename.slice(0, -5), est: count }), decode])
+    // Default codes; comma or tab chosen per block by measured tokens.
+    encoders.push(['vigesimal_typed', () => encode(data, { name: filename.slice(0, -5), est: count, separator: 'auto' }), decode])
+    // Experimental single-letter codes (one token cheaper per coded cell).
+    encoders.push(['vigesimal_short_codes', () => encode(data, { name: filename.slice(0, -5), est: count, separator: 'auto', codes: 'short' }), decode])
     // CSV is a text table, not a self-describing JSON codec. Verify textual cell
     // fidelity only; do not imply that null and empty string retain JSON types.
     const fields = schema.fields.map(f => f.name)

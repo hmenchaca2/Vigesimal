@@ -7,13 +7,14 @@ const row = fc.record({
   id: fc.integer(),
   title: fc.option(text, { nil: null }),
   active: fc.option(fc.boolean(), { nil: null }),
-  department: fc.constantFrom('Engineering', 'Sales', 'D1', '_'),
+  department: fc.constantFrom('Engineering', 'Sales', 'D1', '_', 'E', 'S'),
 })
 
 it('round-trips supported records through embedded metadata (1,000 generated cases)', () => {
   fc.assert(fc.property(fc.array(row, { maxLength: 60 }), rows => {
     expect(decode(encode(rows))).toEqual(rows)
     expect(decode(encode(rows, { separator: '\t' }))).toEqual(rows)
+    expect(decode(encode(rows, { separator: 'auto', codes: 'short', est: s => s.length }))).toEqual(rows)
   }), { numRuns: 1000, seed: 20260904 })
 })
 

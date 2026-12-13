@@ -68,11 +68,14 @@ The output declares fields and types once:
 ```text
 ## employees: 1 rows
 fields: id,department,active
-types: string,string,boolean
-null: _
+types: str,str,bool
 
 00123,Engineering,true
 ```
+
+A `null: _` legend line is added only when a cell is null. `analyze()` also
+tries tab-separated cells and keeps whichever block is smaller under your
+counter; `encode(rows, { separator: 'auto', est })` does the same.
 
 Repeated strings can earn dictionary codes. Literal underscores, empty strings,
 newlines, quotes, and assigned-code collisions are escaped. Malformed blocks

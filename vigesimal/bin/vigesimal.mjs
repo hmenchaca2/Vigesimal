@@ -4,19 +4,21 @@ import { analyze, parseJson } from '../dist/index.mjs'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.length === 0) {
-  console.log('Usage: vigesimal analyze <file.json|-> [--json] [--tokenizer o200k_base|cl100k_base]\nReads locally. No network requests or telemetry. Install js-tiktoken for tokenizer counts.')
+  console.log('Usage: vigesimal analyze <file.json|-> [--json] [--tokenizer o200k_base|cl100k_base] [--codes field|short]\nReads locally. No network requests or telemetry. Install js-tiktoken for tokenizer counts.')
 } else {
   try {
     const [command, file, ...flags] = args
     if (command !== 'analyze' || !file || file.startsWith('--')) throw new Error('Expected: analyze <file.json|->')
     let tokenizer
     let machine = false
+    let codes
     for (let i = 0; i < flags.length; i++) {
       if (flags[i] === '--json') machine = true
       else if (flags[i] === '--tokenizer' && ['o200k_base', 'cl100k_base'].includes(flags[i + 1])) tokenizer = flags[++i]
+      else if (flags[i] === '--codes' && ['field', 'short'].includes(flags[i + 1])) codes = flags[++i]
       else throw new Error(`Unknown or invalid option: ${flags[i]}`)
     }
-    const options = {}
+    const options = codes ? { codes } : {}
     if (tokenizer) {
       let module
       try { module = await import('js-tiktoken') }
