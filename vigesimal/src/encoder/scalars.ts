@@ -9,7 +9,10 @@ export function quoteCsv(s: string): string {
 // CSV-quoted when they contain a comma, quote, or newline. Booleans are words,
 // not 1/0: BPE pre-tokenizers (o200k, cl100k) merge a leading comma into a
 // following letter run (",true" = 1 token) but not into digits (",1" = 2).
-export function encodeScalar(v: unknown): string {
+/** Cell separator. Tabs are chosen per block when they tokenize smaller. */
+export type Separator = ',' | '\t'
+
+export function encodeScalar(v: unknown, sep: Separator = ','): string {
   if (v === true) return 'true'
   if (v === false) return 'false'
   if (v === null || v === undefined) return '_'
@@ -17,7 +20,7 @@ export function encodeScalar(v: unknown): string {
     throw new Error('Unsupported scalar value')
   }
   const s = String(v)
-  if (s === '' || s === '_' || /[,"\r\n]/.test(s)) return quoteCsv(s)
+  if (s === '' || s === '_' || /["\r\n]/.test(s) || s.includes(sep)) return quoteCsv(s)
   return s
 }
 
@@ -42,7 +45,7 @@ export function decodeScalar(s: string, type: FieldType, legacyBool = false): un
 
 // Split one CSV row, honoring quoted fields (quotes kept on the parts;
 // decodeScalar strips them).
-export function splitCsvRow(line: string): string[] {
+export function splitCsvRow(line: string, sep: Separator = ','): string[] {
   const parts: string[] = []
   let current = ''
   let inQuotes = false
@@ -65,7 +68,7 @@ export function splitCsvRow(line: string): string[] {
       if (closed) throw new Error('Unexpected quote after CSV field')
       current += '"'
       inQuotes = true
-    } else if (ch === ',') {
+    } else if (ch === sep) {
       parts.push(current)
       current = ''
       closed = false

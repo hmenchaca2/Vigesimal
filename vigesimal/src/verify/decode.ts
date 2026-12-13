@@ -37,7 +37,9 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   if (!Number.isSafeInteger(count)) throw new Error('Invalid row count')
   if (count === 0 && lines.length === 1) return []
   if (!lines[1]?.startsWith('fields: ')) throw new Error('Malformed vigesimal block: missing "fields:" line')
-  const fields = lines[1].slice(8).split(',')
+  // The fields line uses the row separator; field names cannot contain tabs.
+  const sep = lines[1].includes('\t') ? '\t' : ','
+  const fields = lines[1].slice(8).split(sep)
   fields.forEach(validateField)
   if (new Set(fields).size !== fields.length) throw new Error('Duplicate fields')
   if (schema && (schema.fields.length !== fields.length || schema.fields.some((f, i) => f.name !== fields[i]))) {
@@ -46,7 +48,7 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   let i = 2
   let types: FieldType[] = schema?.fields.map(f => f.type) ?? fields.map(() => 'string')
   if (lines[i]?.startsWith('types: ')) {
-    const declared = lines[i++].slice(7).split(',').map(t =>
+    const declared = lines[i++].slice(7).split(sep).map(t =>
       Object.prototype.hasOwnProperty.call(TYPE_FROM_WIRE, t) ? TYPE_FROM_WIRE[t] : undefined)
     if (declared.length !== fields.length || declared.some(t => t === undefined)) {
       throw new Error('Invalid type declaration')
@@ -78,7 +80,7 @@ export function decodeTabular(encoded: string, schema?: VigesimalSchema): Record
   }
   const out: Record<string, unknown>[] = []
   for (const line of lines.slice(i)) {
-    const parts = splitCsvRow(line)
+    const parts = splitCsvRow(line, sep)
     if (parts.length !== fields.length) throw new Error(`Row ${out.length}: field count mismatch`)
     const entries = fields.map((field, index) => {
       const part = parts[index]

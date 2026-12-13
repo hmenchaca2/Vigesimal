@@ -1,4 +1,4 @@
-import { encodeScalar, quoteCsv } from './scalars'
+import { encodeScalar, quoteCsv, type Separator } from './scalars'
 
 export type TokenEstimator = (s: string) => number
 
@@ -52,9 +52,10 @@ export function fieldLetters(fields: string[]): Map<string, string> {
 export function buildCodes(
   fields: string[],
   records: Record<string, unknown>[],
-  est: TokenEstimator = estTokens
+  est: TokenEstimator = estTokens,
+  sep: Separator = ','
 ): Map<string, Map<string, string>> {
-  const codeCost = est(',X1')
+  const codeCost = est(`${sep}X1`)
   const qualifying = new Map<string, [string, number][]>()
 
   for (const field of fields) {
@@ -69,7 +70,7 @@ export function buildCodes(
       // A single occurrence cannot repay its declaration (" X1=value" costs at
       // least as much as the cell it replaces), so skip the estimator calls.
       if (occ < 2) continue
-      const g = occ * (est(`,${encodeScalar(value)}`) - codeCost) - est(` X1=${codesValue(value)}`)
+      const g = occ * (est(`${sep}${encodeScalar(value, sep)}`) - codeCost) - est(` X1=${codesValue(value)}`)
       if (g > 0) {
         payers.push([value, occ])
         gain.set(value, g)

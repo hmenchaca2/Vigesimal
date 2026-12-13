@@ -11,6 +11,9 @@ export interface EncodeOptions {
   schema?: VigesimalSchema
   /** Token estimator for code-payoff decisions (e.g. js-tiktoken-backed). */
   est?: TokenEstimator
+  /** Cell separator. 'auto' writes comma and tab blocks and keeps the one
+   * smaller under `est`. Default ','; `analyze` defaults to 'auto'. */
+  separator?: ',' | '\t' | 'auto'
 }
 
 /** Infer the schema and encode records as a typed block. */
@@ -20,7 +23,7 @@ export function encode(
 ): string {
   const name = options.name ?? 'data'
   const schema = options.schema ?? inferSchema(name, records)
-  return encodeTabular(name, records, schema, options.est)
+  return encodeTabular(name, records, schema, options.est, options.separator)
 }
 
 /** Decode typed blocks exactly. Legacy blocks without metadata need a schema

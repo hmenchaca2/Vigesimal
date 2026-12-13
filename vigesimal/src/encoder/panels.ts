@@ -1,6 +1,6 @@
 import type { DeltaMap, FieldType, VigesimalSchema } from '../types'
-import { encodeScalar, quoteCsv } from './scalars'
-import { buildCodes, codesValue, type TokenEstimator } from './codes'
+import { encodeScalar, quoteCsv, type Separator } from './scalars'
+import { buildCodes, codesValue, estTokens, type TokenEstimator } from './codes'
 import { validateField, validateName, validateRecords, validateSchema } from '../schema/validate'
 
 export const LEGEND = 'null: _'
@@ -16,8 +16,8 @@ export const TYPE_FROM_WIRE: Record<string, FieldType> = {
   str: 'string', num: 'numeric', bool: 'boolean', string: 'string', numeric: 'numeric', boolean: 'boolean',
 }
 
-export function typesLine(schema: VigesimalSchema): string {
-  return `types: ${schema.fields.map(f => TYPE_WIRE[f.type]).join(',')}`
+export function typesLine(schema: VigesimalSchema, sep: Separator = ','): string {
+  return `types: ${schema.fields.map(f => TYPE_WIRE[f.type]).join(sep)}`
 }
 
 /** True when any cell would be written as null ("_"). */
@@ -31,12 +31,15 @@ export function encodeHeader(
   rowCount: number,
   schema: VigesimalSchema,
   codes: CodeTable,
-  hasNull = true
+  hasNull = true,
+  sep: Separator = ','
 ): string {
   validateName(name)
   validateSchema(schema)
-  const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map(f => f.name).join(',')}`]
-  lines.push(typesLine(schema))
+  if (sep === '\t' && schema.fields.length < 2) throw new Error('Tab separator needs at least two fields')
+  // Header lists use the row separator, so decoders detect it from "fields:".
+  const lines = [`## ${name}: ${rowCount} rows`, `fields: ${schema.fields.map(f => f.name).join(sep)}`]
+  lines.push(typesLine(schema, sep))
   if (codes.size > 0) {
     const pairs: string[] = []
     for (const field of schema.fields) {
@@ -62,7 +65,7 @@ export function encodeRow(
   codes: CodeTable
 ): string {
   validateRecords([record], schema)
-  return renderRow(record, schema, codes, assignedCodes(codes))
+  return renderRow(record, schema, codes, assignedCodes(codes), ',')
 }
 
 function assignedCodes(codes: CodeTable): Set<string> {
@@ -74,7 +77,8 @@ function renderRow(
   record: Record<string, unknown>,
   schema: VigesimalSchema,
   codes: CodeTable,
-  assigned: Set<string>
+  assigned: Set<string>,
+  sep: Separator
 ): string {
   return schema.fields
     .map(f => {
@@ -84,33 +88,43 @@ function renderRow(
         if (code !== undefined) return code
         if (assigned.has(v)) return quoteCsv(v)
       }
-      return encodeScalar(v)
+      return encodeScalar(v, sep)
     })
-    .join(',')
+    .join(sep)
 }
 
 /** Encode validated rows with a given code table (no re-validation per row). */
 export function encodeBody(
   records: Record<string, unknown>[],
   schema: VigesimalSchema,
-  codes: CodeTable
+  codes: CodeTable,
+  sep: Separator = ','
 ): string {
   const assigned = assignedCodes(codes)
-  return records.map(r => renderRow(r, schema, codes, assigned)).join('\n') + '\n'
+  return records.map(r => renderRow(r, schema, codes, assigned, sep)).join('\n') + '\n'
 }
 
 export function encodeTabular(
   name: string,
   records: Record<string, unknown>[],
   schema: VigesimalSchema,
-  est?: TokenEstimator
+  est?: TokenEstimator,
+  separator: Separator | 'auto' = ','
 ): string {
   validateName(name)
   validateRecords(records, schema)
   if (records.length === 0) return `## ${name}: 0 rows\n`
-  const codes = buildCodes(schema.fields.map(f => f.name), records, est)
-  return encodeHeader(name, records.length, schema, codes, hasNullCell(records, schema)) +
-    encodeBody(records, schema, codes)
+  const hasNull = hasNullCell(records, schema)
+  const build = (sep: Separator) => {
+    const codes = buildCodes(schema.fields.map(f => f.name), records, est, sep)
+    return encodeHeader(name, records.length, schema, codes, hasNull, sep) + encodeBody(records, schema, codes, sep)
+  }
+  if (separator !== 'auto') return build(separator)
+  const comma = build(',')
+  if (schema.fields.length < 2) return comma
+  const tab = build('\t')
+  const count = est ?? estTokens
+  return count(tab) < count(comma) ? tab : comma
 }
 
 // Keyed delta: ~field=value pairs, comma-separated. undefined -> ~field (no

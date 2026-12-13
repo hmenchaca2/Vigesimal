@@ -4,6 +4,7 @@ import { inferSchema } from './schema/infer'
 import { validateName, validateRecords } from './schema/validate'
 import { encodeHeader, encodeBody, hasNullCell } from './encoder/panels'
 import type { VigesimalSchema } from './types'
+import type { Separator } from './encoder/scalars'
 
 export interface AnalyzeOptions extends EncodeOptions {
   /** Label for the supplied counter, e.g. o200k_base. Never inferred. */
@@ -83,13 +84,25 @@ export function analyze(data: unknown, options: AnalyzeOptions = {}): Analysis {
   }
   if (supported) {
     const rows = data as Record<string, unknown>[]
-    encoded = encode(rows, { ...options, schema, est: count })
-    if (rows.length && encoded.includes('\ncodes: ')) {
-      const codes = new Map<string, Map<string, string>>()
-      const uncoded = encodeHeader(options.name ?? 'data', rows.length, schema!, codes, hasNullCell(rows, schema!)) +
-        encodeBody(rows, schema!, codes)
-      if (count(uncoded) <= count(encoded)) encoded = uncoded
+    // Measure every candidate block (separator x dictionary) under the
+    // supplied counter and keep the smallest; ties favor comma and no codes.
+    const name = options.name ?? 'data'
+    const seps: Separator[] = options.separator && options.separator !== 'auto'
+      ? [options.separator] : schema!.fields.length > 1 ? [',', '\t'] : [',']
+    const hasNull = hasNullCell(rows, schema!)
+    let best: string | null = null
+    for (const sep of seps) {
+      const coded = encode(rows, { ...options, schema, est: count, separator: sep })
+      const candidates = [coded]
+      if (rows.length && coded.includes('\ncodes: ')) {
+        candidates.unshift(encodeHeader(name, rows.length, schema!, new Map(), hasNull, sep) +
+          encodeBody(rows, schema!, new Map(), sep))
+      }
+      for (const candidate of candidates) {
+        if (best === null || count(candidate) < count(best)) best = candidate
+      }
     }
+    encoded = best!
     const decoded = decode(encoded)
     roundTrip = decoded.length === rows.length && decoded.every((row, index) =>
       Object.keys(row).length === Object.keys(rows[index]).length &&

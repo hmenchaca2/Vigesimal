@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encode, decode, inferSchema, VigesimalVerifier, encodeDelta, decodeDelta, DeltaTracker, applyDelta } from '../index'
+import { analyze, encode, decode, inferSchema, VigesimalVerifier, encodeDelta, decodeDelta, DeltaTracker, applyDelta } from '../index'
 
 describe('supported round-trips', () => {
   const cases = [[], [{ x: '_' }], [{ x: '' }], [{ x: '00123' }], [{ x: 'a\nb' }],
@@ -127,5 +127,30 @@ describe('compact header', () => {
   it('still decodes long type names', () => {
     const block = '## t: 1 rows\nfields: a,b,c\ntypes: numeric,boolean,string\nnull: _\n\n1,true,x\n'
     expect(decode(block)).toEqual([{ a: 1, b: true, c: 'x' }])
+  })
+})
+
+describe('tab separator', () => {
+  const rows = [{ id: 1, msg: 'a, b', tag: 'x\ty' }, { id: 2, msg: 'plain', tag: '' }]
+
+  it('writes header lists and rows with tabs, quoting only cells that contain tabs', () => {
+    const block = encode(rows, { separator: '\t' })
+    expect(block).toBe('## data: 2 rows\nfields: id\tmsg\ttag\ntypes: num\tstr\tstr\n\n1\ta, b\t"x\ty"\n2\tplain\t""\n')
+    expect(decode(block)).toEqual(rows)
+  })
+
+  it('detects the separator from the fields line', () => {
+    expect(decode('## t: 1 rows\nfields: a\tb\ntypes: str\tstr\n\nx,y\tz\n')).toEqual([{ a: 'x,y', b: 'z' }])
+    expect(() => decode('## t: 1 rows\nfields: a\tb\ntypes: str\tstr\n\nx,y\n')).toThrow()
+  })
+
+  it('keeps comma for single-field blocks and picks the smaller block on auto', () => {
+    expect(encode([{ a: 'x' }], { separator: 'auto' })).toContain('fields: a\n')
+    expect(() => encode([{ a: 'x' }], { separator: '\t' })).toThrow()
+    const est = (s: string) => (s.match(/,/g) ?? []).length // penalize commas
+    expect(encode(rows, { separator: 'auto', est })).toContain('fields: id\tmsg\ttag')
+    expect(analyze(rows, { est }).output).toContain('fields: id\tmsg\ttag')
+    const tabCost = (s: string) => (s.match(/\t/g) ?? []).length
+    expect(encode(rows, { separator: 'auto', est: tabCost })).toContain('fields: id,msg,tag')
   })
 })
